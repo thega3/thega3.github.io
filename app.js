@@ -8,7 +8,8 @@
   const name = f => [...f.a, ...f.b].join(' ');
   const poster = f => `media/posters/${f.id}.jpg`;
   const loop = f => `media/loops/${f.id}.mp4`;
-  const wheel = FILMS.filter(f => f.wheel);
+  const ofStyle = Object.fromEntries(STYLES.map(([key]) => [key, FILMS.filter(f => f.style === key)]));
+  const wheel = STYLES.flatMap(([key]) => ofStyle[key]);
   const pad = n => String(n).padStart(2, '0');
   const mod = (n, m) => (n % m + m) % m;
   const play = v => { if (!calm.matches) v.play().catch(() => {}); };
@@ -87,7 +88,7 @@
     if (last) setTimeout(() => { if (layers[cur] !== last) last.video.pause(); }, DUR);
 
     title(titleL, f.a, dir, was); title(titleR, f.b, dir, was);
-    const text = { kind: f.kind, time: f.time, no: pad(i + 1) + '.', client: f.client, chipL: `${f.wide ? '16:9' : '9:16'}  ${f.size}`, chipR: `${f.fps} fps` };
+    const text = { kind: f.kind, time: f.time, no: pad(ofStyle[f.style].indexOf(f) + 1) + '.', total: '/' + pad(ofStyle[f.style].length), client: f.client, chipL: `${f.wide ? '16:9' : '9:16'}  ${f.size}`, chipR: `${f.fps} fps` };
     $$('.roll', reel).forEach(r => roll(r, text[r.dataset.k], dir));
     frame.setAttribute('aria-label', `Play ${name(f)}`);
 
@@ -95,14 +96,39 @@
     if (L.raw) L.raw.classList.remove('on');
 
     $('.r-prev').textContent = name(prev); $('.r-next').textContent = name(next);
-    const now = $('.r-now'); now.textContent = ''; now.append(el('b', '', pad(i + 1)), name(f));
+    const now = $('.r-now'); now.textContent = ''; now.append(el('b', '', STYLES.find(s => s[0] === f.style)[1]), name(f));
+    markStyle(f.style);
     if (dir) {
       const w = ticks.clientWidth;
       $$('.names > *').forEach(n => n.animate([{ transform: `translateX(${w * .16 * dir}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: DUR * .8, easing: EASE }));
       ticks.animate([{ backgroundPosition: `${w * .125 * dir}px 100%` }, { backgroundPosition: '0 100%' }], { duration: DUR, easing: EASE });
       busy = true; setTimeout(() => { busy = false; }, DUR);
     }
-    layer(i + 1); if (wheel.length > 2) layer(i - 1);
+    layer(i + 1); layer(i - 1);
+    setTimeout(tidy, DUR * 2);
+  }
+  // only the film on screen and its two neighbours keep a video loaded
+  function tidy() {
+    layers.forEach((L, i) => {
+      const gap = Math.min(mod(i - cur, wheel.length), mod(cur - i, wheel.length));
+      if (gap < 2 || !L.box || L.box.isConnected) return;
+      [L.video, L.raw].forEach(v => { if (v) { v.pause(); v.removeAttribute('src'); v.load(); } });
+      L.box = L.video = L.raw = L.img = null;
+    });
+  }
+
+  /* styles: jump to the first film of one */
+  const styleBar = $('.styles');
+  STYLES.forEach(([key, label]) => {
+    const b = el('button', '', label); b.type = 'button'; b.dataset.style = key; b.append(el('sup', '', ofStyle[key].length));
+    b.addEventListener('click', () => { const to = wheel.indexOf(ofStyle[key][0]); if (wheel[cur].style !== key) show(to, to > cur ? 1 : -1); });
+    styleBar.append(b);
+  });
+  function markStyle(key) {
+    $$('button', styleBar).forEach(b => {
+      const on = b.dataset.style === key; b.setAttribute('aria-pressed', on);
+      if (on) styleBar.scrollTo({ left: b.offsetLeft - (styleBar.clientWidth - b.offsetWidth) / 2, behavior: calm.matches ? 'auto' : 'smooth' });
+    });
   }
   const step = d => show(cur + d, d);
 
@@ -151,7 +177,7 @@
   }, { passive: false });
 
   let down = null, swiped = false;
-  reel.addEventListener('pointerdown', e => { swiped = false; if (e.pointerType !== 'mouse' && !e.target.closest('.tc, .hold')) down = { x: e.clientX, y: e.clientY }; });
+  reel.addEventListener('pointerdown', e => { swiped = false; if (e.pointerType !== 'mouse' && !e.target.closest('.tc, .hold, .styles')) down = { x: e.clientX, y: e.clientY }; });
   addEventListener('pointerup', e => {
     if (!down) return;
     const dx = down.x - e.clientX, dy = down.y - e.clientY, d = Math.abs(dy) > Math.abs(dx) ? dy : dx; down = null;
@@ -165,7 +191,7 @@
     if (d) { e.preventDefault(); step(d); }
   });
 
-  frame.addEventListener('click', () => { if (!swiped && !busy) openFilm(wheel, cur); });
+  frame.addEventListener('click', () => { if (swiped || busy) return; const f = wheel[cur], same = ofStyle[f.style]; openFilm(same, same.indexOf(f)); });
   $('.r-prev').addEventListener('click', () => step(-1));
   $('.r-next').addEventListener('click', () => step(1));
   auto.addEventListener('click', () => { auto.setAttribute('aria-pressed', auto.getAttribute('aria-pressed') !== 'true'); });
@@ -183,9 +209,9 @@
     tc.addEventListener('pointermove', move); tc.addEventListener('lostpointercapture', end, { once: true });
   });
 
-  /* ---------- grid ---------- */
-  const grid = $('.grid'), filters = $('.filters'), count = $('.count');
-  const cards = FILMS.map(f => {
+  /* ---------- grid: one section per style ---------- */
+  const sections = $('.sections'), filters = $('.filters'), count = $('.count');
+  function card(f) {
     const c = el('article', 'card'), b = el('button'), img = new Image();
     b.type = 'button'; b.setAttribute('aria-label', `Play ${name(f)}`); b.dataset.accent = f.accent;
     img.loading = 'lazy'; img.alt = ''; img.width = 562; img.height = 1000; img.src = poster(f);
@@ -199,22 +225,26 @@
     b.addEventListener('pointerleave', off);
     b.addEventListener('focus', () => { if (b.matches(':focus-visible')) on(); });
     b.addEventListener('blur', off);
-    b.addEventListener('click', () => { off(); const list = FILMS.filter((_, i) => !cards[i].node.hidden); openFilm(list, list.indexOf(f)); });
-    grid.append(c);
-    return { node: c, f };
+    b.addEventListener('click', () => { off(); const same = ofStyle[f.style]; openFilm(same, same.indexOf(f)); });
+    return c;
+  }
+  STYLES.forEach(([key, label]) => {
+    const sec = el('section', 'style'), h = el('h2', '', label), g = el('div', 'grid');
+    sec.dataset.style = key; sec.setAttribute('aria-label', label);
+    h.append(el('sup', '', ofStyle[key].length)); g.append(...ofStyle[key].map(card)); sec.append(h, g); sections.append(sec);
   });
-  [['all', 'All'], ['commercial', 'Commercial'], ['wedding', 'Weddings'], ['event', 'Events']].forEach(([key, label], n) => {
-    const b = el('button', '', label), hit = f => key === 'all' || f.group === key, total = FILMS.filter(hit).length;
-    b.type = 'button'; b.append(el('sup', '', total)); b.setAttribute('aria-pressed', n === 0);
+  const total = n => { count.textContent = `${n} films`; };
+  [['all', 'All'], ...STYLES].forEach(([key, label], n) => {
+    const b = el('button', '', label), films = key === 'all' ? FILMS : ofStyle[key];
+    b.type = 'button'; b.append(el('sup', '', films.length)); b.setAttribute('aria-pressed', n === 0);
     b.addEventListener('click', () => {
       $$('button', filters).forEach(o => o.setAttribute('aria-pressed', o === b));
-      cards.forEach(c => { c.node.hidden = !hit(c.f); });
-      count.textContent = `${total} films`;
+      $$('.style', sections).forEach(x => { x.hidden = key !== 'all' && x.dataset.style !== key; });
+      sections.classList.toggle('one', key !== 'all'); total(films.length); scrollTo(0, 0);
     });
     filters.append(b);
   });
-  count.textContent = `${FILMS.length} films`;
-  $('[data-total]').textContent = '/' + pad(wheel.length);
+  total(FILMS.length);
 
   /* ---------- player ---------- */
   const player = $('.player'), pv = $('.p-video'), seek = $('.p-seek'), pPlay = $('.p-play'), pMute = $('.p-mute');
@@ -243,7 +273,7 @@
   $('.p-prev').addEventListener('click', () => load(at - 1));
   $('.p-next').addEventListener('click', () => load(at + 1));
   $('.p-close').addEventListener('click', () => player.close());
-  player.addEventListener('close', () => { pv.pause(); pv.removeAttribute('src'); pv.load(); resume(); });
+  player.addEventListener('close', () => { if (player.open) return; pv.pause(); pv.removeAttribute('src'); pv.load(); resume(); });
   player.addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const onButton = e.target.closest('button');

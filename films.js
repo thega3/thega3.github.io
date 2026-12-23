@@ -1,30 +1,47 @@
-// Every film on the site. Edit this file to add, remove or reorder films.
+// The styles, in the order they appear on the wheel and in the grid: [key, name]
+const STYLES = [
+  ['food', 'Food'],
+  ['commercial', 'Commercial'],
+  ['beauty', 'Beauty'],
+  ['event', 'Events'],
+  ['wedding', 'Weddings'],
+  ['social', 'Social'],
+];
+
+// Every film on the site. Edit this list to add, remove or reorder films inside a style.
 //
 // id      names the files: media/loops/<id>.mp4, media/posters/<id>.jpg, media/films/<id>.mp4
 // a, b    the two halves of the big title (left and right of the frame), one entry per line
-// group   commercial, wedding or event: which filter the film sits under in the grid
-// wheel   true puts it on the home wheel, in the order written here
+// style   which style above the film belongs to
 // wide    true for 16:9 films: cropped to 9:16 on the wheel and grid, played in full 16:9
 const FILMS = [
-  { id: 'hawn',        a: ['Hawn'],             b: ['Cafe'],              group: 'commercial', kind: 'Cafe film',      client: 'Hawn Cafe',       time: '0:30', size: '720×1280',  fps: 30, accent: '#f0b429', wheel: true },
-  { id: 'zontes',      a: ['Zontes'],           b: ['New', 'Launch'],     group: 'commercial', kind: 'Launch film',    client: 'Joury Moto',      time: '1:06', size: '2160×3840', fps: 50, accent: '#ff7a1a', wheel: true },
-  { id: 'makeup',      a: ['Make-up'],          b: ['Trend'],             group: 'commercial', kind: 'Beauty',         client: 'Ghamza',          time: '0:21', size: '1080×1920', fps: 24, accent: '#ff5a6e', wheel: true, raw: true },
-  { id: 'alhazm',      a: ['Tib'],              b: ['Alhazm'],            group: 'commercial', kind: 'Highlight',      client: 'Tib Alhazm',      time: '0:46', size: '1080×1920', fps: 24, accent: '#5cc3e8', wheel: true },
-  { id: 'sassi',       a: ['Signor'],           b: ['Sassi'],             group: 'commercial', kind: 'Restaurant',     client: 'Signor Sassi',    time: '0:25', size: '720×1280',  fps: 30, accent: '#a9c94b', wheel: true },
-  { id: 'brown',       a: ['Brown', 'Coffee'],  b: ['The', 'Opening'],    group: 'commercial', kind: 'Opening film',   client: 'Brown Coffee',    time: '0:44', size: '1080×1920', fps: 50, accent: '#d2a679', wheel: true },
-  { id: 'diet',        a: ['Diet', 'Market'],   b: ['Shuaib', 'Rashed'],  group: 'commercial', kind: 'Social content', client: 'Diet Market',     time: '2:53', size: '720×1280',  fps: 24, accent: '#2fd6a3', wheel: true },
-  { id: 'natday',      a: ['National', 'Day'],  b: ['Suhail'],            group: 'commercial', kind: 'Campaign',       client: 'Suhail',          time: '0:57', size: '1920×1080', fps: 50, accent: '#e6d3a3', wheel: true, wide: true },
+  { id: 'hawn',       style: 'food',       a: ['Hawn'],             b: ['Cafe'],              kind: 'Cafe film',      client: 'Hawn Cafe',      time: '0:30', size: '720×1280',  fps: 30, accent: '#f0b429' },
+  { id: 'sushisamba', style: 'food',       a: ['Sushisamba'],       b: ['Samba', 'Brunch'],   kind: 'Restaurant',     client: 'Sushisamba',     time: '0:36', size: '1080×1920', fps: 50, accent: '#ff7bac' },
+  { id: 'sassi',      style: 'food',       a: ['Signor'],           b: ['Sassi'],             kind: 'Restaurant',     client: 'Signor Sassi',   time: '0:25', size: '720×1280',  fps: 30, accent: '#a9c94b' },
+  { id: 'yadoo',      style: 'food',       a: ['Yadoo'],            b: ['Catering'],          kind: 'Banquet',        client: 'Yadoo',          time: '0:56', size: '1080×1920', fps: 50, accent: '#ff9a3d' },
+  { id: 'hamamgy',    style: 'food',       a: ['Hamamgy'],          b: ['Food', 'Film'],      kind: 'Restaurant',     client: 'Hamamgy',        time: '0:26', size: '720×1280',  fps: 26, accent: '#8fd17a' },
 
-  { id: 'cloud',       a: ['Business'],         b: ['Cloud'],             group: 'commercial', kind: 'Commercial',     client: 'Business Cloud',  time: '0:20', accent: '#5cc3e8' },
-  { id: 'hamamgy',     a: ['Hamamgy'],          b: [],                    group: 'commercial', kind: 'Restaurant',     client: 'Hamamgy',         time: '0:26', accent: '#ff7a1a' },
-  { id: 'shu',         a: ['Shuaib', 'Rashed'], b: ['Series'],            group: 'commercial', kind: 'Social content', client: 'Shuaib Rashed',   time: '0:50', accent: '#2fd6a3' },
+  { id: 'zontes',     style: 'commercial', a: ['Zontes'],           b: ['New', 'Launch'],     kind: 'Launch film',    client: 'Joury Moto',     time: '1:06', size: '2160×3840', fps: 50, accent: '#ff7a1a' },
+  { id: 'natday',     style: 'commercial', a: ['National', 'Day'],  b: ['Suhail'],            kind: 'Campaign',       client: 'Suhail',         time: '0:57', size: '1920×1080', fps: 50, accent: '#e6d3a3', wide: true },
+  { id: 'comingsoon', style: 'commercial', a: ['Coming'],           b: ['Soon'],              kind: 'Teaser',         client: 'Brown Coffee',   time: '0:36', size: '1920×1080', fps: 50, accent: '#a8dce4', wide: true },
+  { id: 'cloud',      style: 'commercial', a: ['Business'],         b: ['Cloud'],             kind: 'Office tour',    client: 'Business Cloud', time: '0:20', size: '1080×1920', fps: 50, accent: '#5cc3e8' },
 
-  { id: 'inbloom',     a: ['In'],               b: ['Bloom'],             group: 'wedding',    kind: 'Bride to be',    client: '', time: '0:37', accent: '#ff9db0' },
-  { id: 'emotions',    a: ['Pure'],             b: ['Emotions'],          group: 'wedding',    kind: 'Wedding shoot',  client: '', time: '0:57', accent: '#e6d3a3' },
-  { id: 'table',       a: ['The Grand'],        b: ['Table'],             group: 'wedding',    kind: 'Dinner event',   client: '', time: '0:49', accent: '#f0b429' },
-  { id: 'finaltouch',  a: ['The Final'],        b: ['Touch'],             group: 'wedding',    kind: 'Pre-wedding',    client: '', time: '0:28', accent: '#f3d9c4' },
-  { id: 'dance',       a: ['Dance'],            b: ['Till', 'Dawn'],      group: 'wedding',    kind: 'Wedding party',  client: '', time: '0:45', accent: '#b79bff' },
+  { id: 'makeup',     style: 'beauty',     a: ['Make-up'],          b: ['Trend'],             kind: 'Make-up',        client: 'Ghamza',         time: '0:21', size: '1080×1920', fps: 24, accent: '#ff5a6e', raw: true },
+  { id: 'laha',       style: 'beauty',     a: ['Laha'],             b: ['Salon'],             kind: 'Hair salon',     client: 'Laha Salon',     time: '0:27', size: '1080×1920', fps: 50, accent: '#d9b382' },
 
-  { id: 'comingsoon',  a: ['Coming'],           b: ['Soon'],              group: 'event',      kind: 'Teaser',         client: 'Brown Coffee',    time: '0:36', accent: '#d2a679', wide: true },
-  { id: 'enigrobots',  a: ['Enigrobots'],       b: ['6th', 'Edition'],    group: 'event',      kind: 'Event film',     client: 'Enigrobots',      time: '2:54', accent: '#7f9bff', wide: true },
+  { id: 'alhazm',     style: 'event',      a: ['Tib'],              b: ['Alhazm'],            kind: 'Highlight',      client: 'Tib Alhazm',     time: '0:46', size: '1080×1920', fps: 24, accent: '#5cc3e8' },
+  { id: 'hangout',    style: 'event',      a: ['Let’s'],            b: ['Hangout'],           kind: 'Rooftop night',  client: 'Let’s Hangout',  time: '0:23', size: '1080×1920', fps: 25, accent: '#ff8a4c' },
+  { id: 'brown',      style: 'event',      a: ['Brown', 'Coffee'],  b: ['The', 'Opening'],    kind: 'Opening film',   client: 'Brown Coffee',   time: '0:44', size: '1080×1920', fps: 50, accent: '#d2a679' },
+  { id: 'olioli',     style: 'event',      a: ['Oli Oli'],          b: ['Birthday'],          kind: 'Birthday',       client: 'Oli Oli',        time: '0:44', size: '1080×1920', fps: 50, accent: '#6fb4ff' },
+  { id: 'enigrobots', style: 'event',      a: ['Enigrobots'],       b: ['6th', 'Edition'],    kind: 'Competition',    client: 'Enigrobots',     time: '2:54', size: '1280×720',  fps: 30, accent: '#7f9bff', wide: true },
+
+  { id: 'inbloom',    style: 'wedding',    a: ['In'],               b: ['Bloom'],             kind: 'Bride to be',    client: 'Wedding',        time: '0:37', size: '1080×1920', fps: 50, accent: '#ff9db0' },
+  { id: 'emotions',   style: 'wedding',    a: ['Pure'],             b: ['Emotions'],          kind: 'Wedding shoot',  client: 'Wedding',        time: '0:57', size: '720×1280',  fps: 60, accent: '#e6d3a3' },
+  { id: 'table',      style: 'wedding',    a: ['The', 'Grand'],     b: ['Table'],             kind: 'Dinner',         client: 'Wedding',        time: '0:49', size: '720×1280',  fps: 60, accent: '#4fc6e0' },
+  { id: 'finaltouch', style: 'wedding',    a: ['The', 'Final'],     b: ['Touch'],             kind: 'Pre-wedding',    client: 'Wedding',        time: '0:28', size: '720×1280',  fps: 30, accent: '#f3d9c4' },
+  { id: 'dance',      style: 'wedding',    a: ['Dance'],            b: ['Till', 'Dawn'],      kind: 'Wedding party',  client: 'Wedding',        time: '0:45', size: '720×1280',  fps: 30, accent: '#b79bff' },
+
+  { id: 'diet',       style: 'social',     a: ['Diet', 'Market'],   b: ['Shuaib', 'Rashed'],  kind: 'Sketch',         client: 'Diet Market',    time: '2:53', size: '720×1280',  fps: 24, accent: '#2fd6a3' },
+  { id: 'mishqah',    style: 'social',     a: ['Mishqah'],          b: ['YouTube', 'Teaser'], kind: 'DJ set teaser',  client: 'Mishqah',        time: '0:20', size: '1080×1920', fps: 50, accent: '#e36bff' },
+  { id: 'shu',        style: 'social',     a: ['Shuaib', 'Rashed'], b: ['Series'],            kind: 'Series',         client: 'Shuaib Rashed',  time: '0:50', size: '720×1280',  fps: 25, accent: '#9fd8c4' },
 ];
