@@ -1,0 +1,304 @@
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const EASE = 'cubic-bezier(.76, 0, .24, 1)';
+  const DUR = 950;
+  const name = f => [...f.a, ...f.b].join(' ');
+  const poster = f => `media/posters/${f.id}.jpg`;
+  const loop = f => `media/loops/${f.id}.mp4`;
+  const wheel = FILMS.filter(f => f.wheel);
+  const pad = n => String(n).padStart(2, '0');
+  const mod = (n, m) => (n % m + m) % m;
+  const play = v => { if (!calm.matches) v.play().catch(() => {}); };
+  const root = document.documentElement.style;
+
+  /* ---------- wheel ---------- */
+  const reel = $('#view-reel'), screen = $('.screen'), bg = $('.bg'), frame = $('.frame'), hold = $('.hold');
+  const titleL = $('.title-l'), titleR = $('.title-r'), peekP = $('.peek-prev'), peekN = $('.peek-next');
+  const ticks = $('.ticks'), fill = $('.fill'), tc = $('.tc'), auto = $('.auto');
+  let cur = -1, busy = false, view = '', scrubbing = false;
+
+  // one layer per film, made the first time it is needed
+  const layers = wheel.map(f => ({ f, box: null, video: null, raw: null, img: null }));
+  function layer(i) {
+    const L = layers[mod(i, wheel.length)];
+    if (L.box) return L;
+    const clip = (src, img, cls) => { const v = el('video', cls); Object.assign(v, { muted: true, loop: true, playsInline: true, preload: 'auto', poster: img, src }); return v; };
+    L.box = el('span', 'layer');
+    L.video = clip(loop(L.f), poster(L.f), '');
+    L.box.append(L.video);
+    if (L.f.raw) { L.raw = clip(`media/loops/${L.f.id}-raw.mp4`, `media/posters/${L.f.id}-raw.jpg`, 'raw'); L.box.append(L.raw); }
+    L.img = new Image(); L.img.src = poster(L.f);
+    return L;
+  }
+
+  const wipe = (node, dir) => node.animate(
+    [{ clipPath: dir > 0 ? 'inset(100% 0 0 0)' : 'inset(0 0 100% 0)' }, { clipPath: 'inset(0)' }],
+    { duration: DUR, easing: EASE, fill: 'backwards' });
+  const drift = (node, from, to) => node.animate([{ transform: `translateY(${from}%)` }, { transform: `translateY(${to}%)` }], { duration: DUR, easing: EASE });
+
+  function swap(box, node, dir) {
+    const old = [...box.children];
+    box.append(node);
+    if (!dir) { old.forEach(o => o.remove()); return; }
+    old.forEach(o => drift(o, 0, -14 * dir));
+    wipe(node, dir).finished.catch(() => {}).then(() => old.forEach(o => { if (o !== box.lastElementChild) o.remove(); }));
+  }
+
+  function roll(box, text, dir) {
+    const old = [...box.children], now = el('span', '', text);
+    box.append(now);
+    if (!dir) { old.forEach(o => o.remove()); return; }
+    const o = { duration: DUR * .8, easing: EASE, fill: 'both' };
+    now.animate([{ transform: `translateY(${110 * dir}%)` }, { transform: 'none' }], o);
+    old.forEach(s => s.animate([{ transform: 'none' }, { transform: `translateY(${-110 * dir}%)` }], o).finished.catch(() => {}).then(() => s.remove()));
+  }
+
+  function title(box, lines, dir, was) {
+    const old = [...box.children], now = el('div');
+    lines.forEach(t => { const l = el('span', 'line'); l.append(el('span', '', t)); now.append(l); });
+    box.append(now);
+    if (!dir) { old.forEach(o => o.remove()); return; }
+    $$('.line > span', now).forEach((s, i) => s.animate([{ transform: `translateY(${108 * dir}%)` }, { transform: 'none' }], { duration: DUR, delay: i * 60, easing: EASE, fill: 'both' }));
+    old.forEach(o => {
+      o.classList.add('ghost'); o.style.setProperty('--was', was);
+      const all = $$('.line > span', o).map((s, i) => s.animate([{ transform: 'none' }, { transform: `translateY(${-108 * dir}%)` }], { duration: DUR, delay: i * 60, easing: EASE, fill: 'both' }).finished.catch(() => {}));
+      Promise.all(all).then(() => o.remove());
+    });
+  }
+
+  function show(i, dir) {
+    i = mod(i, wheel.length);
+    if (i === cur || busy) return;
+    if (calm.matches) dir = 0;
+    const was = cur < 0 ? '' : wheel[cur].accent, last = cur < 0 ? null : layer(cur), f = wheel[i], L = layer(i);
+    const prev = wheel[mod(i - 1, wheel.length)], next = wheel[mod(i + 1, wheel.length)];
+    cur = i;
+    root.setProperty('--accent', f.accent);
+
+    if (L.video.readyState) L.video.currentTime = 0;
+    swap(screen, L.box, dir);
+    const c = el('canvas'); swap(bg, c, dir); paint(true);
+    const pi = new Image(); pi.src = poster(prev); pi.alt = ''; swap(peekP, pi, dir);
+    const ni = new Image(); ni.src = poster(next); ni.alt = ''; swap(peekN, ni, dir);
+    if (view === 'reel') play(L.video);
+    if (last) setTimeout(() => { if (layers[cur] !== last) last.video.pause(); }, DUR);
+
+    title(titleL, f.a, dir, was); title(titleR, f.b, dir, was);
+    const text = { kind: f.kind, time: f.time, no: pad(i + 1) + '.', client: f.client, chipL: `${f.wide ? '16:9' : '9:16'}  ${f.size}`, chipR: `${f.fps} fps` };
+    $$('.roll', reel).forEach(r => roll(r, text[r.dataset.k], dir));
+    frame.setAttribute('aria-label', `Play ${name(f)}`);
+
+    hold.hidden = !f.raw; hold.classList.remove('on');
+    if (L.raw) L.raw.classList.remove('on');
+
+    $('.r-prev').textContent = name(prev); $('.r-next').textContent = name(next);
+    const now = $('.r-now'); now.textContent = ''; now.append(el('b', '', pad(i + 1)), name(f));
+    if (dir) {
+      const w = ticks.clientWidth;
+      $$('.names > *').forEach(n => n.animate([{ transform: `translateX(${w * .16 * dir}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: DUR * .8, easing: EASE }));
+      ticks.animate([{ backgroundPosition: `${w * .125 * dir}px 100%` }, { backgroundPosition: '0 100%' }], { duration: DUR, easing: EASE });
+      busy = true; setTimeout(() => { busy = false; }, DUR);
+    }
+    layer(i + 1); if (wheel.length > 2) layer(i - 1);
+  }
+  const step = d => show(cur + d, d);
+
+  // the backdrop is the same clip, drawn from the frame's own video so both stay in step
+  let drawn = -1;
+  function paint(force) {
+    const c = bg.lastElementChild, L = layers[cur]; if (!c || !L) return;
+    const v = L.video, live = v.readyState >= 2, src = live ? v : L.img, sw = live ? v.videoWidth : L.img.naturalWidth, sh = live ? v.videoHeight : L.img.naturalHeight;
+    if (!sw || (!force && live && v.currentTime === drawn)) return;
+    drawn = live ? v.currentTime : -1;
+    const ratio = innerWidth / innerHeight, w = Math.min(sw, sh * ratio), h = w / ratio;
+    const cw = Math.round(Math.min(720, innerWidth)), ch = Math.round(cw / ratio);
+    if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
+    c.getContext('2d').drawImage(src, (sw - w) / 2, (sh - h) * .36, w, h, 0, 0, cw, ch);
+  }
+
+  // keep the S-Log3 clip on the same frame as the graded one
+  let fixed = 0;
+  const follow = (a, b) => {
+    const now = performance.now();
+    if (a.readyState > 1 && !a.seeking && !b.seeking && now - fixed > 350 && Math.abs(a.currentTime - b.currentTime) > .03) { a.currentTime = b.currentTime + (b.paused ? 0 : .02); fixed = now; }
+    if (b.paused !== a.paused) b.paused ? a.pause() : play(a);
+  };
+
+  function tick() {
+    requestAnimationFrame(tick);
+    if (view === 'about') follow($('.cmp-a'), $('.cmp-b'));
+    if (view !== 'reel' || cur < 0 || player.open) return;
+    const L = layers[cur], v = L.video, t = v.currentTime, d = v.duration || 1;
+    paint();
+    if (L.raw) follow(L.raw, v);
+    tc.textContent = `00:${pad(Math.floor(t / 60))}:${pad(Math.floor(t % 60))}:${pad(Math.floor(t % 1 * 25))}`;
+    fill.style.transform = `scaleX(${Math.min(1, t / d)})`;
+    if (auto.ariaPressed === 'true' && !busy && !scrubbing && d - t < .12 && v.readyState > 1) step(1);
+  }
+
+  /* wheel, swipe, keys */
+  let lastT = 0, lastD = 0;
+  reel.addEventListener('wheel', e => {
+    e.preventDefault();
+    const raw = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX, a = Math.abs(raw), t = performance.now();
+    // a trackpad keeps sending ever smaller deltas after the fingers lift: only a new push counts
+    const fresh = t - lastT > 140 || a > lastD * 1.5 + 6 || (a >= 60 && a === lastD) || e.deltaMode === 1;
+    lastT = t; lastD = a;
+    if (!busy && fresh && a > 3) step(Math.sign(raw));
+  }, { passive: false });
+
+  let down = null, swiped = false;
+  reel.addEventListener('pointerdown', e => { swiped = false; if (e.pointerType !== 'mouse' && !e.target.closest('.tc, .hold')) down = { x: e.clientX, y: e.clientY }; });
+  addEventListener('pointerup', e => {
+    if (!down) return;
+    const dx = down.x - e.clientX, dy = down.y - e.clientY, d = Math.abs(dy) > Math.abs(dx) ? dy : dx; down = null;
+    if (Math.abs(d) > 36) { swiped = true; step(Math.sign(d)); }
+  });
+  addEventListener('pointercancel', () => { down = null; });
+
+  addEventListener('keydown', e => {
+    if (view !== 'reel' || player.open || e.metaKey || e.ctrlKey || e.altKey) return;
+    const d = { ArrowDown: 1, ArrowRight: 1, PageDown: 1, ArrowUp: -1, ArrowLeft: -1, PageUp: -1 }[e.key];
+    if (d) { e.preventDefault(); step(d); }
+  });
+
+  frame.addEventListener('click', () => { if (!swiped && !busy) openFilm(wheel, cur); });
+  $('.r-prev').addEventListener('click', () => step(-1));
+  $('.r-next').addEventListener('click', () => step(1));
+  auto.addEventListener('click', () => { auto.setAttribute('aria-pressed', auto.getAttribute('aria-pressed') !== 'true'); });
+
+  const seeRaw = on => { const L = layers[cur]; hold.classList.toggle('on', on); if (L && L.raw) L.raw.classList.toggle('on', on); };
+  hold.addEventListener('pointerdown', e => { seeRaw(true); hold.setPointerCapture(e.pointerId); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => hold.addEventListener(n, () => seeRaw(false)));
+  hold.addEventListener('click', e => { if (e.detail === 0) seeRaw(!hold.classList.contains('on')); });
+  hold.addEventListener('contextmenu', e => e.preventDefault());
+
+  tc.addEventListener('pointerdown', e => {
+    const v = layers[cur].video, x = e.clientX, t = v.currentTime; tc.setPointerCapture(e.pointerId); scrubbing = true; v.pause();
+    const move = m => { v.currentTime = mod(t + (m.clientX - x) * .02, v.duration || 1); };
+    const end = () => { tc.removeEventListener('pointermove', move); scrubbing = false; if (view === 'reel') play(v); };
+    tc.addEventListener('pointermove', move); tc.addEventListener('lostpointercapture', end, { once: true });
+  });
+
+  /* ---------- grid ---------- */
+  const grid = $('.grid'), filters = $('.filters'), count = $('.count');
+  const cards = FILMS.map(f => {
+    const c = el('article', 'card'), b = el('button'), img = new Image();
+    b.type = 'button'; b.setAttribute('aria-label', `Play ${name(f)}`); b.dataset.accent = f.accent;
+    img.loading = 'lazy'; img.alt = ''; img.width = 562; img.height = 1000; img.src = poster(f);
+    b.append(img, ...['tl', 'tr', 'bl', 'br'].map(k => el('i', 'c ' + k)));
+    const p = el('p'); p.append(el('span', '', f.kind), el('span', '', f.time));
+    c.append(b, p, el('h3', '', name(f)));
+    let v = null;
+    const on = () => { if (v || calm.matches) return; v = el('video'); Object.assign(v, { muted: true, loop: true, playsInline: true, src: loop(f), poster: poster(f) }); img.after(v); play(v); };
+    const off = () => { if (v) { v.pause(); v.removeAttribute('src'); v.load(); v.remove(); v = null; } };
+    b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') on(); });
+    b.addEventListener('pointerleave', off);
+    b.addEventListener('focus', () => { if (b.matches(':focus-visible')) on(); });
+    b.addEventListener('blur', off);
+    b.addEventListener('click', () => { off(); const list = FILMS.filter((_, i) => !cards[i].node.hidden); openFilm(list, list.indexOf(f)); });
+    grid.append(c);
+    return { node: c, f };
+  });
+  [['all', 'All'], ['commercial', 'Commercial'], ['wedding', 'Weddings'], ['event', 'Events']].forEach(([key, label], n) => {
+    const b = el('button', '', label), hit = f => key === 'all' || f.group === key, total = FILMS.filter(hit).length;
+    b.type = 'button'; b.append(el('sup', '', total)); b.setAttribute('aria-pressed', n === 0);
+    b.addEventListener('click', () => {
+      $$('button', filters).forEach(o => o.setAttribute('aria-pressed', o === b));
+      cards.forEach(c => { c.node.hidden = !hit(c.f); });
+      count.textContent = `${total} films`;
+    });
+    filters.append(b);
+  });
+  count.textContent = `${FILMS.length} films`;
+  $('[data-total]').textContent = '/' + pad(wheel.length);
+
+  /* ---------- player ---------- */
+  const player = $('.player'), pv = $('.p-video'), seek = $('.p-seek'), pPlay = $('.p-play'), pMute = $('.p-mute');
+  let list = [], at = 0;
+  const mmss = s => `${Math.floor(s / 60)}:${pad(Math.floor(s % 60))}`;
+  function load(i) {
+    at = mod(i, list.length); const f = list[at];
+    player.classList.toggle('wide', !!f.wide); player.style.setProperty('--accent', f.accent); player.setAttribute('aria-label', name(f));
+    [['.p-l', f.a], ['.p-r', f.b]].forEach(([s, lines]) => { const n = $(s); n.textContent = ''; lines.forEach(t => n.append(el('span', '', t))); });
+    pv.poster = poster(f); pv.src = `media/films/${f.id}.mp4`; seek.value = 0; seek.style.setProperty('--v', '0%');
+    $('.p-time').textContent = '0:00'; $('.p-dur').textContent = f.time;
+    pv.play().catch(err => { if (err.name === 'NotAllowedError') { pv.muted = true; pv.play().catch(() => {}); } });
+  }
+  function openFilm(films, i) { list = films; layers.forEach(L => L.video && L.video.pause()); reticle.classList.remove('live'); player.showModal(); load(i); $('.p-play').focus({ focusVisible: false }); }
+  const toggle = () => { pv.paused ? pv.play().catch(() => {}) : pv.pause(); };
+  pv.addEventListener('click', toggle); pPlay.addEventListener('click', toggle);
+  ['play', 'pause', 'ended'].forEach(n => pv.addEventListener(n, () => { pPlay.textContent = pv.ended ? 'Replay' : pv.paused ? 'Play' : 'Pause'; }));
+  pv.addEventListener('volumechange', () => { pMute.textContent = pv.muted ? 'Unmute' : 'Mute'; });
+  pMute.addEventListener('click', () => { pv.muted = !pv.muted; });
+  pv.addEventListener('loadedmetadata', () => { $('.p-dur').textContent = mmss(pv.duration); });
+  let dragging = false;
+  const showAt = r => seek.style.setProperty('--v', r * 100 + '%');
+  pv.addEventListener('timeupdate', () => { if (dragging || !pv.duration) return; const r = pv.currentTime / pv.duration; seek.value = r * 1000; showAt(r); $('.p-time').textContent = mmss(pv.currentTime); });
+  seek.addEventListener('input', () => { dragging = true; const r = seek.value / 1000; showAt(r); if (pv.duration) { pv.currentTime = r * pv.duration; $('.p-time').textContent = mmss(r * pv.duration); } });
+  seek.addEventListener('change', () => { dragging = false; });
+  $('.p-prev').addEventListener('click', () => load(at - 1));
+  $('.p-next').addEventListener('click', () => load(at + 1));
+  $('.p-close').addEventListener('click', () => player.close());
+  player.addEventListener('close', () => { pv.pause(); pv.removeAttribute('src'); pv.load(); resume(); });
+  player.addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const onButton = e.target.closest('button');
+    const act = { ArrowRight: () => { pv.currentTime += 5; }, ArrowLeft: () => { pv.currentTime -= 5; }, ArrowDown: () => load(at + 1), ArrowUp: () => load(at - 1), m: () => { pv.muted = !pv.muted; }, ' ': onButton ? null : toggle }[e.key];
+    if (act) { e.preventDefault(); act(); }
+  });
+
+  /* ---------- before and after ---------- */
+  const compare = $('.compare');
+  $('#split').addEventListener('input', e => compare.style.setProperty('--p', e.target.value + '%'));
+  const seen = new IntersectionObserver(es => es.forEach(({ target: v, isIntersecting }) => {
+    if (isIntersecting) { if (!v.src) v.src = v.dataset.src; play(v); } else v.pause();
+  }), { rootMargin: '120px' });
+  $$('video[data-src]').forEach(v => seen.observe(v));
+
+  /* ---------- reticle ---------- */
+  const reticle = $('.reticle');
+  addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse') return;
+    const t = e.target.closest ? e.target : document.body, film = t.closest('.frame, .card button');
+    reticle.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
+    reticle.classList.toggle('open', !!film);
+    reticle.classList.toggle('live', !!film || (!!t.closest('.reel') && !t.closest('a, button, .tc')));
+    if (film && film.dataset.accent) reticle.style.setProperty('--accent', film.dataset.accent); else reticle.style.removeProperty('--accent');
+  });
+  document.documentElement.addEventListener('pointerleave', () => reticle.classList.remove('live'));
+
+  /* ---------- pages ---------- */
+  const views = Object.fromEntries(['reel', 'grid', 'about', 'contact'].map(k => [k, $('#view-' + k)]));
+  function resume() { if (view === 'reel' && cur >= 0 && !document.hidden && !player.open) play(layers[cur].video); }
+  function route() {
+    const to = views[location.hash.slice(1)] ? location.hash.slice(1) : 'reel';
+    if (to === view) return;
+    const from = views[view]; view = to; document.body.dataset.view = to;
+    $$('[data-nav]').forEach(a => { a.dataset.nav === to ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+    reticle.classList.remove('live', 'open');
+    layers.forEach(L => L.video && L.video.pause());
+    const enter = () => {
+      Object.entries(views).forEach(([k, n]) => { n.hidden = k !== view; });
+      const n = views[view]; scrollTo(0, 0);
+      if (from) { from.classList.remove('off'); n.classList.add('off'); n.offsetWidth; n.classList.remove('off'); }
+      resume();
+    };
+    if (!from) return enter();
+    from.classList.add('off'); setTimeout(enter, calm.matches ? 0 : 260);
+  }
+  addEventListener('hashchange', route);
+  document.addEventListener('visibilitychange', () => { document.hidden ? layers.forEach(L => L.video && L.video.pause()) : resume(); });
+  addEventListener('resize', () => paint(true));
+
+  const clock = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Qatar', hour: '2-digit', minute: '2-digit' });
+  const setClock = () => { $('.clock').textContent = clock.format(new Date()) + ' AST'; };
+  setClock(); setInterval(setClock, 5000);
+
+  route(); show(0, 0);
+  layers[0].img.addEventListener('load', () => paint(true));
+  resume(); tick();
+})();
