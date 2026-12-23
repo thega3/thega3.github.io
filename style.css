@@ -53,13 +53,21 @@ body:not([data-view=reel]) .top::before { opacity: 1; }
 
 /* ---------- the wheel ---------- */
 .reel { position: fixed; inset: 0; overflow: hidden; text-transform: uppercase; touch-action: none; user-select: none; -webkit-user-select: none; }
+/* the monitor: 9:16 for every film, opened up to 4:3 for the opening clip */
+@property --mw { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@property --mh { syntax: "<length>"; inherits: true; initial-value: 0px; }
+.reel { --mw: var(--fw); --mh: var(--fh); --fit: 4.1; }
+.reel.intro { --mw: min(var(--fh) * 4 / 3, 48vw); --mh: calc(min(var(--fh) * 4 / 3, 48vw) * .75); --fit: 3.5; }
+.reel.morph { transition: --mw .95s var(--ease), --mh .95s var(--ease); }
+.reel.intro .frame { cursor: default; }
+.reel.intro .tap { display: none; }
 .bg, .shade { position: absolute; inset: 0; }
 .bg > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 38%; }
 .shade { background:
   radial-gradient(ellipse 60% 70% at 50% 47%, rgba(11, 11, 11, .22), transparent 70%),
   linear-gradient(rgba(11, 11, 11, .72), rgba(11, 11, 11, .5) 28%, rgba(11, 11, 11, .52) 64%, rgba(11, 11, 11, .88)); }
 
-.monitor { position: absolute; left: 50%; top: var(--mid); width: var(--fw); height: var(--fh); translate: -50% -50%; }
+.monitor { position: absolute; left: 50%; top: var(--mid); width: var(--mw); height: var(--mh); translate: -50% -50%; }
 .frame { position: absolute; inset: 0; width: 100%; background: #000; box-shadow: 0 30px 80px rgba(0, 0, 0, .45); }
 .screen { position: absolute; inset: 0; overflow: hidden; }
 .screen > *, .layer > *, .peek > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -83,9 +91,9 @@ body:not([data-view=reel]) .top::before { opacity: 1; }
 .peek-prev { bottom: calc(100% - 10svh); }
 .peek-next { top: calc(100% - 10svh); }
 
-.title { position: absolute; top: var(--mid); translate: 0 -50%; color: var(--accent); font: 700 clamp(34px, min(7.4vw, 15svh, (50vw - var(--fw) / 2 - 3vw - var(--gut)) / 4.1), 150px)/1.02 var(--big); letter-spacing: -.01em; white-space: nowrap; }
-.title-l { right: calc(50% + var(--fw) / 2 + 3vw); text-align: right; }
-.title-r { left: calc(50% + var(--fw) / 2 + 3vw); }
+.title { position: absolute; top: var(--mid); translate: 0 -50%; color: var(--accent); font: 700 clamp(34px, min(7.4vw, 15svh, (50vw - var(--mw) / 2 - 3vw - var(--gut)) / var(--fit)), 150px)/1.02 var(--big); letter-spacing: -.01em; white-space: nowrap; }
+.title-l { right: calc(50% + var(--mw) / 2 + 3vw); text-align: right; }
+.title-r { left: calc(50% + var(--mw) / 2 + 3vw); }
 .title > div { grid-area: 1 / 1; }
 .title { display: grid; align-items: center; }
 .line { display: block; overflow: hidden; padding: .02em .03em; }
@@ -237,8 +245,10 @@ body:not([data-view=reel]) .top::before { opacity: 1; }
   .wide-only { display: none; } .narrow-only { display: inline; }
   .peek, .ruler { display: none; }
   .title { left: 0; right: 0; text-align: center; justify-items: center; font-size: 12.5vw; translate: none; }
-  .title-l { top: auto; bottom: calc(100% - var(--mid) + var(--fh) / 2 + 32px); }
-  .title-r { top: calc(var(--mid) + var(--fh) / 2 + 32px); }
+  .title-l { top: auto; bottom: calc(100% - var(--mid) + var(--mh) / 2 + 32px); }
+  .title-r { top: calc(var(--mid) + var(--mh) / 2 + 32px); }
+  .reel.intro { --mw: calc(100vw - var(--gut) * 2); --mh: calc((100vw - var(--gut) * 2) * .75); }
+  .reel.intro .title > div:not(.ghost) { font-size: 21vw; }
   .title .line { display: inline-block; vertical-align: top; }
   .title .line + .line { margin-left: .22em; }
   .bg > * { object-position: 50% 50%; }

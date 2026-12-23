@@ -9,7 +9,10 @@
   const poster = f => `media/posters/${f.id}.jpg`;
   const loop = f => `media/loops/${f.id}.mp4`;
   const ofStyle = Object.fromEntries(STYLES.map(([key]) => [key, FILMS.filter(f => f.style === key)]));
-  const wheel = STYLES.flatMap(([key]) => ofStyle[key]);
+  // the wheel: the opening clip, the strongest films, then every style in full
+  const groups = [['best', 'Best', BEST.map(id => FILMS.find(f => f.id === id))], ...STYLES.map(([key, label]) => [key, label, ofStyle[key]])];
+  const wheel = [INTRO, ...groups.flatMap(([, , films]) => films)];
+  const groupAt = [null, ...groups.flatMap(g => g[2].map(() => g))];
   const pad = n => String(n).padStart(2, '0');
   const mod = (n, m) => (n % m + m) % m;
   const play = v => { if (!calm.matches) v.play().catch(() => {}); };
@@ -74,10 +77,12 @@
     i = mod(i, wheel.length);
     if (i === cur || busy) return;
     if (calm.matches) dir = 0;
+    const g = groupAt[i], intro = !g;
     const was = cur < 0 ? '' : wheel[cur].accent, last = cur < 0 ? null : layer(cur), f = wheel[i], L = layer(i);
     const prev = wheel[mod(i - 1, wheel.length)], next = wheel[mod(i + 1, wheel.length)];
     cur = i;
     root.setProperty('--accent', f.accent);
+    reel.classList.toggle('morph', !!dir); reel.classList.toggle('intro', intro);
 
     if (L.video.readyState) L.video.currentTime = 0;
     swap(screen, L.box, dir);
@@ -88,16 +93,17 @@
     if (last) setTimeout(() => { if (layers[cur] !== last) last.video.pause(); }, DUR);
 
     title(titleL, f.a, dir, was); title(titleR, f.b, dir, was);
-    const text = { kind: f.kind, time: f.time, no: pad(ofStyle[f.style].indexOf(f) + 1) + '.', total: '/' + pad(ofStyle[f.style].length), client: f.client, chipL: `${f.wide ? '16:9' : '9:16'}  ${f.size}`, chipR: `${f.fps} fps` };
+    const text = { kind: f.kind, time: f.time, no: intro ? '' : pad(g[2].indexOf(f) + 1) + '.', total: intro ? '' : '/' + pad(g[2].length), client: f.client, chipL: `${intro ? '4:3' : f.wide ? '16:9' : '9:16'}  ${f.size}`, chipR: `${f.fps} fps` };
     $$('.roll', reel).forEach(r => roll(r, text[r.dataset.k], dir));
-    frame.setAttribute('aria-label', `Play ${name(f)}`);
+    frame.setAttribute('aria-label', intro ? 'Showreel' : `Play ${name(f)}`);
+    frame.setAttribute('aria-disabled', intro); frame.tabIndex = intro ? -1 : 0;
 
     hold.hidden = !f.raw; hold.classList.remove('on');
     if (L.raw) L.raw.classList.remove('on');
 
     $('.r-prev').textContent = name(prev); $('.r-next').textContent = name(next);
-    const now = $('.r-now'); now.textContent = ''; now.append(el('b', '', STYLES.find(s => s[0] === f.style)[1]), name(f));
-    markStyle(f.style);
+    const now = $('.r-now'); now.textContent = ''; now.append(el('b', '', intro ? f.kind : g[1]), intro ? f.year : name(f));
+    markStyle(g && g[0]);
     if (dir) {
       const w = ticks.clientWidth;
       $$('.names > *').forEach(n => n.animate([{ transform: `translateX(${w * .16 * dir}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: DUR * .8, easing: EASE }));
@@ -117,14 +123,15 @@
     });
   }
 
-  /* styles: jump to the first film of one */
+  /* best films and styles: jump to the first film of one */
   const styleBar = $('.styles');
-  STYLES.forEach(([key, label]) => {
-    const b = el('button', '', label); b.type = 'button'; b.dataset.style = key; b.append(el('sup', '', ofStyle[key].length));
-    b.addEventListener('click', () => { const to = wheel.indexOf(ofStyle[key][0]); if (wheel[cur].style !== key) show(to, to > cur ? 1 : -1); });
+  groups.forEach(g => {
+    const [key, label, films] = g, b = el('button', '', label); b.type = 'button'; b.dataset.style = key; b.append(el('sup', '', films.length));
+    b.addEventListener('click', () => { const to = groupAt.indexOf(g); if (groupAt[cur] !== g) show(to, to > cur ? 1 : -1); });
     styleBar.append(b);
   });
   function markStyle(key) {
+    if (!key) styleBar.scrollTo({ left: 0 });
     $$('button', styleBar).forEach(b => {
       const on = b.dataset.style === key; b.setAttribute('aria-pressed', on);
       if (on) styleBar.scrollTo({ left: b.offsetLeft - (styleBar.clientWidth - b.offsetWidth) / 2, behavior: calm.matches ? 'auto' : 'smooth' });
@@ -142,7 +149,9 @@
     const ratio = innerWidth / innerHeight, w = Math.min(sw, sh * ratio), h = w / ratio;
     const cw = Math.round(Math.min(720, innerWidth)), ch = Math.round(cw / ratio);
     if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
-    c.getContext('2d').drawImage(src, (sw - w) / 2, (sh - h) * .36, w, h, 0, 0, cw, ch);
+    // the opening clip cuts every other frame: blend it so the whole screen doesn't flicker
+    const x = c.getContext('2d'); x.globalAlpha = wheel[cur] === INTRO && !force ? .08 : 1;
+    x.drawImage(src, (sw - w) / 2, (sh - h) * .36, w, h, 0, 0, cw, ch);
   }
 
   // keep the S-Log3 clip on the same frame as the graded one
@@ -191,7 +200,8 @@
     if (d) { e.preventDefault(); step(d); }
   });
 
-  frame.addEventListener('click', () => { if (swiped || busy) return; const f = wheel[cur], same = ofStyle[f.style]; openFilm(same, same.indexOf(f)); });
+  frame.addEventListener('mousedown', e => { if (!groupAt[cur]) e.preventDefault(); });
+  frame.addEventListener('click', () => { if (swiped || busy) return; const g = groupAt[cur]; if (g) openFilm(g[2], g[2].indexOf(wheel[cur])); });
   $('.r-prev').addEventListener('click', () => step(-1));
   $('.r-next').addEventListener('click', () => step(1));
   auto.addEventListener('click', () => { auto.setAttribute('aria-pressed', auto.getAttribute('aria-pressed') !== 'true'); });
@@ -293,10 +303,10 @@
   const reticle = $('.reticle');
   addEventListener('pointermove', e => {
     if (e.pointerType !== 'mouse') return;
-    const t = e.target.closest ? e.target : document.body, film = t.closest('.frame, .card button');
+    const t = e.target.closest ? e.target : document.body, still = t.closest('.frame[aria-disabled=true]'), film = still ? null : t.closest('.frame, .card button');
     reticle.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
     reticle.classList.toggle('open', !!film);
-    reticle.classList.toggle('live', !!film || (!!t.closest('.reel') && !t.closest('a, button, .tc')));
+    reticle.classList.toggle('live', !!film || !!still || (!!t.closest('.reel') && !t.closest('a, button, .tc')));
     if (film && film.dataset.accent) reticle.style.setProperty('--accent', film.dataset.accent); else reticle.style.removeProperty('--accent');
   });
   document.documentElement.addEventListener('pointerleave', () => reticle.classList.remove('live'));
