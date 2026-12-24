@@ -2,8 +2,8 @@
 // Files: media/loops/intro.mp4 and media/posters/intro.jpg, both 4:3
 const INTRO = { id: 'intro', a: ['Oussama'], b: ['The GA3'], kind: 'Showreel', client: '', year: '2026', time: '0:14', size: '1080×810', fps: 24, accent: '#f5b83d' };
 
-// The strongest films, shown right after the opening clip, in this order (ids from the list below)
-const BEST = ['sushisamba', 'natday', 'zontes', 'makeup', 'alhazm', 'emotions', 'hangout', 'hawn'];
+// The Home section: the films shown right after the opening clip, in this order (ids from the list below)
+const HOME = ['sushisamba', 'natday', 'caprese', 'zontes', 'laty', 'makeup', 'alhazm', 'emotions', 'hangout', 'hawn'];
 
 // The styles, in the order they appear on the wheel and in the grid: [key, name]
 const STYLES = [
@@ -23,6 +23,7 @@ const STYLES = [
 // wide    true for 16:9 films: cropped to 9:16 on the wheel and grid, played in full 16:9
 const FILMS = [
   { id: 'sushisamba', style: 'food',       a: ['Sushisamba'],       b: ['Samba', 'Brunch'],   kind: 'Restaurant',     client: 'Sushisamba',     time: '0:36', size: '1080×1920', fps: 50, accent: '#ff7bac' },
+  { id: 'caprese',    style: 'food',       a: ['Caprese'],          b: ['Just', 'Pasta'],     kind: 'Pizza & pasta',  client: 'Caprese',        time: '0:08', size: '1080×1920', fps: 50, accent: '#ff9d2e' },
   { id: 'hawn',       style: 'food',       a: ['Hawn'],             b: ['Cafe'],              kind: 'Cafe film',      client: 'Hawn Cafe',      time: '0:30', size: '720×1280',  fps: 30, accent: '#f0b429' },
   { id: 'sassi',      style: 'food',       a: ['Signor'],           b: ['Sassi'],             kind: 'Restaurant',     client: 'Signor Sassi',   time: '0:25', size: '720×1280',  fps: 30, accent: '#a9c94b' },
   { id: 'yadoo',      style: 'food',       a: ['Yadoo'],            b: ['Catering'],          kind: 'Banquet',        client: 'Yadoo',          time: '0:56', size: '1080×1920', fps: 50, accent: '#ff9a3d' },
@@ -48,6 +49,7 @@ const FILMS = [
   { id: 'finaltouch', style: 'wedding',    a: ['The', 'Final'],     b: ['Touch'],             kind: 'Pre-wedding',    client: 'Wedding',        time: '0:28', size: '720×1280',  fps: 30, accent: '#f3d9c4' },
   { id: 'dance',      style: 'wedding',    a: ['Dance'],            b: ['Till', 'Dawn'],      kind: 'Wedding party',  client: 'Wedding',        time: '0:45', size: '720×1280',  fps: 30, accent: '#b79bff' },
 
+  { id: 'laty',       style: 'social',     a: ['Laty'],             b: ['Seven', 'Questions'], kind: 'Interview',     client: 'Platinum House', time: '1:46', size: '1080×1920', fps: 50, accent: '#52c7c0' },
   { id: 'mishqah',    style: 'social',     a: ['Mishqah'],          b: ['YouTube', 'Teaser'], kind: 'DJ set teaser',  client: 'Mishqah',        time: '0:20', size: '1080×1920', fps: 50, accent: '#e36bff' },
   { id: 'diet',       style: 'social',     a: ['Diet', 'Market'],   b: ['Shuaib', 'Rashed'],  kind: 'Sketch',         client: 'Diet Market',    time: '2:53', size: '720×1280',  fps: 24, accent: '#2fd6a3' },
   { id: 'shu',        style: 'social',     a: ['Shuaib', 'Rashed'], b: ['Series'],            kind: 'Series',         client: 'Shuaib Rashed',  time: '0:50', size: '720×1280',  fps: 25, accent: '#9fd8c4' },

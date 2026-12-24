@@ -9,8 +9,8 @@
   const poster = f => `media/posters/${f.id}.jpg`;
   const loop = f => `media/loops/${f.id}.mp4`;
   const ofStyle = Object.fromEntries(STYLES.map(([key]) => [key, FILMS.filter(f => f.style === key)]));
-  // the wheel: the opening clip, the strongest films, then every style in full
-  const groups = [['best', 'Best', BEST.map(id => FILMS.find(f => f.id === id))], ...STYLES.map(([key, label]) => [key, label, ofStyle[key]])];
+  // the wheel: Home (the opening clip and the films picked for it), then every style in full
+  const groups = [['home', 'Home', HOME.map(id => FILMS.find(f => f.id === id))], ...STYLES.map(([key, label]) => [key, label, ofStyle[key]])];
   const wheel = [INTRO, ...groups.flatMap(([, , films]) => films)];
   const groupAt = [null, ...groups.flatMap(g => g[2].map(() => g))];
   const pad = n => String(n).padStart(2, '0');
@@ -103,7 +103,7 @@
 
     $('.r-prev').textContent = name(prev); $('.r-next').textContent = name(next);
     const now = $('.r-now'); now.textContent = ''; now.append(el('b', '', intro ? f.kind : g[1]), intro ? f.year : name(f));
-    markStyle(g && g[0]);
+    markStyle(intro ? 'home' : g[0]);
     if (dir) {
       const w = ticks.clientWidth;
       $$('.names > *').forEach(n => n.animate([{ transform: `translateX(${w * .16 * dir}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: DUR * .8, easing: EASE }));
@@ -123,15 +123,15 @@
     });
   }
 
-  /* best films and styles: jump to the first film of one */
+  /* Home and the styles: jump to the start of one */
   const styleBar = $('.styles');
   groups.forEach(g => {
     const [key, label, films] = g, b = el('button', '', label); b.type = 'button'; b.dataset.style = key; b.append(el('sup', '', films.length));
-    b.addEventListener('click', () => { const to = groupAt.indexOf(g); if (groupAt[cur] !== g) show(to, to > cur ? 1 : -1); });
+    b.addEventListener('click', () => { const to = key === 'home' ? 0 : groupAt.indexOf(g); if (key === 'home' || groupAt[cur] !== g) show(to, to > cur ? 1 : -1); });
     styleBar.append(b);
   });
+  const toPhotos = el('a', '', 'Photos'); toPhotos.href = '#photos'; toPhotos.append(el('sup', '', PHOTOS.length)); styleBar.append(toPhotos);
   function markStyle(key) {
-    if (!key) styleBar.scrollTo({ left: 0 });
     $$('button', styleBar).forEach(b => {
       const on = b.dataset.style === key; b.setAttribute('aria-pressed', on);
       if (on) styleBar.scrollTo({ left: b.offsetLeft - (styleBar.clientWidth - b.offsetWidth) / 2, behavior: calm.matches ? 'auto' : 'smooth' });
@@ -219,15 +219,37 @@
     tc.addEventListener('pointermove', move); tc.addEventListener('lostpointercapture', end, { once: true });
   });
 
-  /* ---------- grid: one section per style ---------- */
-  const sections = $('.sections'), filters = $('.filters'), count = $('.count');
-  function card(f) {
-    const c = el('article', 'card'), b = el('button'), img = new Image();
-    b.type = 'button'; b.setAttribute('aria-label', `Play ${name(f)}`); b.dataset.accent = f.accent;
-    img.loading = 'lazy'; img.alt = ''; img.width = 562; img.height = 1000; img.src = poster(f);
+  /* ---------- films and photos: one section per style, with filters ---------- */
+  function gallery(page, styles, items, noun, card) {
+    const sections = $('.sections', page), filters = $('.filters', page), count = $('.count', page), of = key => key === 'all' ? items : items.filter(x => x.style === key);
+    styles.forEach(([key, label]) => {
+      const sec = el('section', 'style'), h = el('h2', '', label), g = el('div', 'grid');
+      sec.dataset.style = key; sec.setAttribute('aria-label', label);
+      h.append(el('sup', '', of(key).length)); g.append(...of(key).map(card)); sec.append(h, g); sections.append(sec);
+    });
+    const total = n => { count.textContent = `${n} ${noun}`; };
+    [['all', 'All'], ...styles].forEach(([key, label], n) => {
+      const b = el('button', '', label); b.type = 'button'; b.append(el('sup', '', of(key).length)); b.setAttribute('aria-pressed', n === 0);
+      b.addEventListener('click', () => {
+        $$('button', filters).forEach(o => o.setAttribute('aria-pressed', o === b));
+        $$('.style', sections).forEach(x => { x.hidden = key !== 'all' && x.dataset.style !== key; });
+        sections.classList.toggle('one', key !== 'all'); total(of(key).length); scrollTo(0, 0);
+      });
+      filters.append(b);
+    });
+    total(items.length);
+  }
+  function frameCard(src, label, title, info) {
+    const c = el('article', 'card'), b = el('button'), img = new Image(), p = el('p');
+    b.type = 'button'; b.setAttribute('aria-label', label);
+    img.loading = 'lazy'; img.alt = ''; img.width = 562; img.height = 1000; img.src = src;
     b.append(img, ...['tl', 'tr', 'bl', 'br'].map(k => el('i', 'c ' + k)));
-    const p = el('p'); p.append(el('span', '', f.kind), el('span', '', f.time));
-    c.append(b, p, el('h3', '', name(f)));
+    p.append(...info.map(t => el('span', '', t))); c.append(b, p, el('h3', '', title));
+    return [c, b, img];
+  }
+  gallery($('#view-grid'), STYLES, FILMS, 'films', f => {
+    const [c, b, img] = frameCard(poster(f), `Play ${name(f)}`, name(f), [f.kind, f.time]);
+    b.dataset.accent = f.accent;
     let v = null;
     const on = () => { if (v || calm.matches) return; v = el('video'); Object.assign(v, { muted: true, loop: true, playsInline: true, src: loop(f), poster: poster(f) }); img.after(v); play(v); };
     const off = () => { if (v) { v.pause(); v.removeAttribute('src'); v.load(); v.remove(); v = null; } };
@@ -237,24 +259,40 @@
     b.addEventListener('blur', off);
     b.addEventListener('click', () => { off(); const same = ofStyle[f.style]; openFilm(same, same.indexOf(f)); });
     return c;
+  });
+  gallery($('#view-photos'), PHOTO_STYLES, PHOTOS, 'photos', f => {
+    const [c, b] = frameCard(`media/photos/thumb/${f.id}.jpg`, `Open photo: ${f.name}`, f.name, [f.client]);
+    b.dataset.photo = f.id; b.addEventListener('click', () => openPhoto(PHOTOS.indexOf(f)));
+    return c;
+  });
+
+  /* ---------- photo viewer: the whole picture, uncropped ---------- */
+  const viewer = $('.viewer'), vImg = $('.v-img');
+  let shot = 0;
+  function photo(i) {
+    shot = mod(i, PHOTOS.length); const f = PHOTOS[shot], src = p => `media/photos/full/${p.id}.jpg`;
+    vImg.removeAttribute('src'); [vImg.width, vImg.height] = f.size; vImg.alt = f.alt; vImg.src = src(f);
+    $('.v-name').textContent = f.name; $('.v-client').textContent = f.client; $('.v-at').textContent = `${shot + 1} / ${PHOTOS.length}`;
+    [shot + 1, shot - 1].forEach(n => { new Image().src = src(PHOTOS[mod(n, PHOTOS.length)]); });
   }
-  STYLES.forEach(([key, label]) => {
-    const sec = el('section', 'style'), h = el('h2', '', label), g = el('div', 'grid');
-    sec.dataset.style = key; sec.setAttribute('aria-label', label);
-    h.append(el('sup', '', ofStyle[key].length)); g.append(...ofStyle[key].map(card)); sec.append(h, g); sections.append(sec);
+  function openPhoto(i) { reticle.classList.remove('live'); viewer.showModal(); photo(i); $('.v-next').focus({ focusVisible: false }); }
+  $('.v-prev').addEventListener('click', () => photo(shot - 1));
+  $('.v-next').addEventListener('click', () => photo(shot + 1));
+  $('.v-close').addEventListener('click', () => viewer.close());
+  viewer.addEventListener('keydown', e => {
+    const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (d && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); photo(shot + d); }
   });
-  const total = n => { count.textContent = `${n} films`; };
-  [['all', 'All'], ...STYLES].forEach(([key, label], n) => {
-    const b = el('button', '', label), films = key === 'all' ? FILMS : ofStyle[key];
-    b.type = 'button'; b.append(el('sup', '', films.length)); b.setAttribute('aria-pressed', n === 0);
-    b.addEventListener('click', () => {
-      $$('button', filters).forEach(o => o.setAttribute('aria-pressed', o === b));
-      $$('.style', sections).forEach(x => { x.hidden = key !== 'all' && x.dataset.style !== key; });
-      sections.classList.toggle('one', key !== 'all'); total(films.length); scrollTo(0, 0);
-    });
-    filters.append(b);
+  // swipe on a phone, click on a computer; a click beside the picture closes it
+  let from = null, slid = false;
+  viewer.addEventListener('pointerdown', e => { slid = false; from = e.pointerType === 'mouse' || !e.isPrimary ? null : { x: e.clientX, y: e.clientY }; });
+  viewer.addEventListener('pointerup', e => {
+    if (!from) return;
+    const dx = from.x - e.clientX, dy = from.y - e.clientY; from = null;
+    if (Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy)) { slid = true; photo(shot + Math.sign(dx)); }
   });
-  total(FILMS.length);
+  viewer.addEventListener('pointercancel', () => { from = null; });
+  viewer.addEventListener('click', e => { if (slid) return; if (e.target === vImg) photo(shot + 1); else if (e.target.closest('.v-bar') === null) viewer.close(); });
 
   /* ---------- player ---------- */
   const player = $('.player'), pv = $('.p-video'), seek = $('.p-seek'), pPlay = $('.p-play'), pMute = $('.p-mute');
@@ -300,19 +338,22 @@
   $$('video[data-src]').forEach(v => seen.observe(v));
 
   /* ---------- reticle ---------- */
-  const reticle = $('.reticle');
+  const reticle = $('.reticle'), discText = $('.disc b');
   addEventListener('pointermove', e => {
     if (e.pointerType !== 'mouse') return;
     const t = e.target.closest ? e.target : document.body, still = t.closest('.frame[aria-disabled=true]'), film = still ? null : t.closest('.frame, .card button');
     reticle.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
-    reticle.classList.toggle('open', !!film);
+    reticle.classList.toggle('open', !!film); if (film) { reticle.classList.toggle('photo', !!film.dataset.photo); discText.textContent = film.dataset.photo ? 'View' : 'Play film'; }
     reticle.classList.toggle('live', !!film || !!still || (!!t.closest('.reel') && !t.closest('a, button, .tc')));
     if (film && film.dataset.accent) reticle.style.setProperty('--accent', film.dataset.accent); else reticle.style.removeProperty('--accent');
   });
   document.documentElement.addEventListener('pointerleave', () => reticle.classList.remove('live'));
 
+  // on a phone the Gmail button opens the mail app instead of Gmail's website
+  const gmail = $('[data-mailto]'); if (matchMedia('(hover: none)').matches) { gmail.href = gmail.dataset.mailto; gmail.removeAttribute('target'); }
+
   /* ---------- pages ---------- */
-  const views = Object.fromEntries(['reel', 'grid', 'about', 'contact'].map(k => [k, $('#view-' + k)]));
+  const views = Object.fromEntries(['reel', 'grid', 'photos', 'about', 'contact'].map(k => [k, $('#view-' + k)]));
   function resume() { if (view === 'reel' && cur >= 0 && !document.hidden && !player.open) play(layers[cur].video); }
   function route() {
     const to = views[location.hash.slice(1)] ? location.hash.slice(1) : 'reel';
