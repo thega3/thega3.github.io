@@ -130,6 +130,7 @@
     b.addEventListener('click', () => { const to = key === 'home' ? 0 : groupAt.indexOf(g); if (key === 'home' || groupAt[cur] !== g) show(to, to > cur ? 1 : -1); });
     styleBar.append(b);
   });
+  const toGrades = el('a', 'narrow-only', 'Before / After'); toGrades.href = '#before-after'; toGrades.append(el('sup', '', GRADES.length)); styleBar.append(toGrades);
   const toPhotos = el('a', '', 'Photos'); toPhotos.href = '#photos'; toPhotos.append(el('sup', '', PHOTOS.length)); styleBar.append(toPhotos);
   function markStyle(key) {
     $$('button', styleBar).forEach(b => {
@@ -164,7 +165,7 @@
 
   function tick() {
     requestAnimationFrame(tick);
-    if (view === 'about') follow($('.cmp-a'), $('.cmp-b'));
+    if (view === 'before-after') onScreen.forEach(c => { if (c.video.currentTime !== c.drawn) drawPair(c); });
     if (view !== 'reel' || cur < 0 || player.open) return;
     const L = layers[cur], v = L.video, t = v.currentTime, d = v.duration || 1;
     paint();
@@ -330,8 +331,69 @@
   });
 
   /* ---------- before and after ---------- */
-  const compare = $('.compare');
-  $('#split').addEventListener('input', e => compare.style.setProperty('--p', e.target.value + '%'));
+  // each file holds the raw picture and the final one side by side; a canvas joins them at the line, so they can never drift apart
+  const onScreen = new Set(), pairOf = new Map();
+  function drawPair(c) {
+    const { video: v, img, x, cut } = c, live = v.readyState > 1 && v.videoWidth, src = live ? v : img;
+    const w = (live ? v.videoWidth : img.naturalWidth) / 2, h = live ? v.videoHeight : img.naturalHeight, W = x.canvas.width, H = x.canvas.height, at = Math.round(W * cut);
+    if (!w) return;
+    if (at < W) x.drawImage(src, w + w * at / W, 0, w - w * at / W, h, at, 0, W - at, H);
+    if (at > 0) x.drawImage(src, 0, 0, w * at / W, h, 0, 0, at, H);
+    c.drawn = live ? v.currentTime : -1;
+  }
+  function setCut(c, cut) {
+    c.cut = Math.min(1, Math.max(0, cut)); c.box.style.setProperty('--p', c.cut * 100 + '%'); c.range.value = Math.round(c.cut * 100);
+    c.box.classList.toggle('no-a', c.cut < .24); c.box.classList.toggle('no-b', c.cut > .76); drawPair(c);
+  }
+  function glide(c, to, ms) {
+    const from = c.cut, t0 = performance.now(), id = c.glide = {};
+    if (calm.matches) return setCut(c, to);
+    const move = now => { if (c.glide !== id) return; const t = Math.min(1, Math.max(0, (now - t0) / ms)); setCut(c, from + (to - from) * (t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2)); if (t < 1) requestAnimationFrame(move); };
+    requestAnimationFrame(move);
+  }
+  const wall = $('.ba');
+  GRADES.forEach(g => {
+    const card = el('article', 'card'), box = el('div', 'compare'), canvas = el('canvas'), video = el('video'), img = new Image(), range = el('input'), p = el('p');
+    canvas.width = 720; canvas.height = 1280;
+    Object.assign(video, { muted: true, loop: true, playsInline: true, preload: 'none' }); video.setAttribute('aria-hidden', 'true');
+    Object.assign(range, { type: 'range', min: 0, max: 100, step: 5 }); range.setAttribute('aria-label', `${g.name}: how much of the raw picture is shown`);
+    box.append(video, canvas, el('span', 'tag tag-a', 'Before'), el('span', 'tag tag-b', 'After'), el('span', 'split'), range, ...['tl', 'tr', 'bl', 'br'].map(k => el('i', 'c ' + k)));
+    p.append(el('span', '', g.client)); card.append(box, p, el('h3', '', g.name)); wall.append(card);
+    const c = { g, box, video, img, range, x: canvas.getContext('2d', { alpha: false }), cut: 1, drawn: -1, glide: null, met: false };
+    setCut(c, calm.matches ? .5 : 1); pairOf.set(box, c);
+    img.onload = () => drawPair(c);
+    range.addEventListener('input', () => { c.glide = null; setCut(c, range.value / 100); });
+    // a mouse moves the line at once; a finger has to move sideways first, so the page still scrolls
+    const at = e => { const r = box.getBoundingClientRect(); return (e.clientX - r.left) / r.width; };
+    let start = null, held = false;
+    box.addEventListener('pointerdown', e => {
+      if (e.button || !e.isPrimary) return;
+      start = { x: e.clientX, y: e.clientY }; held = e.pointerType === 'mouse'; box.setPointerCapture(e.pointerId);
+      if (held) { e.preventDefault(); c.glide = null; setCut(c, at(e)); }
+    });
+    box.addEventListener('pointermove', e => {
+      if (!start) return;
+      const dx = Math.abs(e.clientX - start.x), dy = Math.abs(e.clientY - start.y);
+      if (!held && dx > 5 && dx > dy) held = true;
+      if (held) { c.glide = null; setCut(c, at(e)); }
+    });
+    box.addEventListener('pointerup', e => { if (start && !held && Math.abs(e.clientY - start.y) < 6) glide(c, at(e), 350); start = null; held = false; });
+    ['pointercancel', 'lostpointercapture'].forEach(n => box.addEventListener(n, () => { start = null; held = false; }));
+  });
+  const near = new IntersectionObserver(es => es.forEach(e => {
+    const c = pairOf.get(e.target), { video, img, g } = c;
+    if (!e.isIntersecting) { onScreen.delete(c); video.pause(); return; }
+    onScreen.add(c);
+    if (!img.src) img.src = `media/grades/${g.id}.jpg`;
+    if (!calm.matches) { if (!video.src) video.src = `media/grades/${g.id}.mp4`; play(video); }
+  }), { rootMargin: '160px 0px' });
+  // the first time a frame is really in view, the grade wipes in to the middle
+  const meet = new IntersectionObserver(es => es.forEach(e => {
+    const c = pairOf.get(e.target); if (!e.isIntersecting || c.met) return;
+    c.met = true; meet.unobserve(e.target); setTimeout(() => { if (c.cut === 1 && !c.glide) glide(c, .5, 1300); }, 350);
+  }), { threshold: .35 });
+  pairOf.forEach((c, box) => { near.observe(box); meet.observe(box); });
+
   const seen = new IntersectionObserver(es => es.forEach(({ target: v, isIntersecting }) => {
     if (isIntersecting) { if (!v.src) v.src = v.dataset.src; play(v); } else v.pause();
   }), { rootMargin: '120px' });
@@ -352,8 +414,17 @@
   // on a phone the Gmail button opens the mail app instead of Gmail's website
   const gmail = $('[data-mailto]'); if (matchMedia('(hover: none)').matches) { gmail.href = gmail.dataset.mailto; gmail.removeAttribute('target'); }
 
+  /* ---------- the menu on a phone ---------- */
+  const menu = $('.menu'), nav = $('#nav'), pages = $('main');
+  function openMenu(on) { document.body.classList.toggle('menu-open', on); menu.setAttribute('aria-expanded', on); menu.textContent = on ? 'Close' : 'Menu'; pages.inert = on; }
+  menu.addEventListener('click', () => openMenu(menu.getAttribute('aria-expanded') !== 'true'));
+  nav.addEventListener('click', e => { if (e.target.closest('a')) openMenu(false); });
+  $$('.brand, .quick').forEach(a => a.addEventListener('click', () => openMenu(false)));
+  addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('menu-open')) { openMenu(false); menu.focus(); } });
+  matchMedia('(max-width: 640px)').addEventListener('change', () => openMenu(false));
+
   /* ---------- pages ---------- */
-  const views = Object.fromEntries(['reel', 'grid', 'photos', 'about', 'contact'].map(k => [k, $('#view-' + k)]));
+  const views = Object.fromEntries(['reel', 'grid', 'before-after', 'photos', 'about', 'contact'].map(k => [k, $('#view-' + k)]));
   function resume() { if (view === 'reel' && cur >= 0 && !document.hidden && !player.open) play(layers[cur].video); }
   function route() {
     const to = views[location.hash.slice(1)] ? location.hash.slice(1) : 'reel';
@@ -372,7 +443,7 @@
     from.classList.add('off'); setTimeout(enter, calm.matches ? 0 : 260);
   }
   addEventListener('hashchange', route);
-  document.addEventListener('visibilitychange', () => { document.hidden ? layers.forEach(L => L.video && L.video.pause()) : resume(); });
+  document.addEventListener('visibilitychange', () => { document.hidden ? layers.forEach(L => L.video && L.video.pause()) : resume(); if (!calm.matches) onScreen.forEach(c => { document.hidden ? c.video.pause() : play(c.video); }); });
   addEventListener('resize', () => paint(true));
 
   const clock = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Qatar', hour: '2-digit', minute: '2-digit' });

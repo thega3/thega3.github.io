@@ -19,15 +19,18 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Antonio:wght@700&family=Inter:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 
 <header class="top">
   <a class="brand" href="#reel"><b>Oussama THE&nbsp;GA3</b><span>Videographer &amp; editor, Doha</span></a>
-  <nav aria-label="Main">
-    <a href="#grid" data-nav="grid"><span class="wide-only">Grid view</span><span class="narrow-only">Grid</span></a>
+  <a class="quick" href="#contact" data-nav="contact">Contact</a>
+  <button class="menu" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
+  <nav id="nav" aria-label="Main">
+    <a href="#grid" data-nav="grid">Grid view</a>
     <a href="#reel" data-nav="reel">Work</a>
+    <a href="#before-after" data-nav="before-after">Before / After</a>
     <a href="#photos" data-nav="photos">Photos</a>
     <a href="#about" data-nav="about">About</a>
     <a href="#contact" data-nav="contact">Contact</a>
@@ -88,6 +91,16 @@
     <div class="sections"></div>
   </section>
 
+  <!-- Before and after -->
+  <section class="view page" id="view-before-after" aria-label="Before and after" hidden>
+    <div class="ba-head">
+      <h2 class="big">Before / After</h2>
+      <p>Drag the line across a frame. Left is S-Log3, flat, the way the camera records it. Right is the same moment after the grade in DaVinci Resolve.</p>
+    </div>
+    <div class="ba"></div>
+    <footer class="foot flow"><span>© 2026 Oussama THE GA3</span><a href="#contact">Start a film</a></footer>
+  </section>
+
   <!-- Photos -->
   <section class="view page" id="view-photos" aria-label="Photos" hidden>
     <div class="grid-head">
@@ -105,24 +118,10 @@
         <h2 class="lead">I shoot and edit food films, commercials, events and weddings for people who care about light, color, mood and every little detail. 6+ years behind the camera. Built in Tunisia, based in Doha.</h2>
         <p class="say">If you’re into repetitive, copy-paste visuals, this portfolio probably isn’t your vibe.</p>
         <div class="lists">
-          <div><h3>Services</h3><ul><li>Food films</li><li>Commercials</li><li>Beauty</li><li>Events</li><li>Weddings</li><li>Social content</li><li>Color grading</li><li>Photography</li></ul></div>
+          <div><h3>Services</h3><ul><li>Food films</li><li>Commercials</li><li>Beauty</li><li>Events</li><li>Weddings</li><li>Social content</li><li><a href="#before-after">Color grading</a></li><li>Photography</li></ul></div>
           <div><h3>Kit</h3><ul><li>Sony FX3</li><li>Sony α7 IV</li><li>Full set of lenses</li><li>Gimbal</li><li>DaVinci Resolve</li></ul></div>
           <div class="for"><h3>Films for</h3><ul><li>Sushisamba</li><li>Signor Sassi</li><li>Caprese</li><li>Hawn Cafe</li><li>Yadoo</li><li>Hamamgy</li><li>Brown Coffee</li><li>Zontes</li><li>Suhail</li><li>Business Cloud</li><li>Laha Salon</li><li>Tib Alhazm</li><li>Let’s Hangout</li><li>Platinum House</li><li>Diet Market</li><li>Mishqah</li></ul></div>
         </div>
-      </div>
-    </div>
-    <div class="grade">
-      <div class="grade-text">
-        <h2 class="big">Before<br>and after</h2>
-        <p>The same frames from Make-up Trend. Left is S-Log3 straight out of the FX3, right is the final grade in DaVinci Resolve. Drag the line.</p>
-      </div>
-      <div class="compare">
-        <video class="cmp-b" muted loop playsinline preload="none" poster="media/posters/makeup.jpg" data-src="media/loops/makeup.mp4"></video>
-        <video class="cmp-a" muted loop playsinline preload="none" poster="media/posters/makeup-raw.jpg" data-src="media/loops/makeup-raw.mp4"></video>
-        <span class="tag tag-a">S-Log3</span><span class="tag tag-b">Final</span>
-        <span class="split" aria-hidden="true"></span>
-        <input id="split" type="range" min="0" max="100" value="50" aria-label="Compare S-Log3 with the final grade">
-        <i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
       </div>
     </div>
     <footer class="foot flow"><span>© 2026 Oussama THE GA3</span><a href="#contact">Start a film</a></footer>
@@ -174,8 +173,9 @@
 
 <div class="reticle" aria-hidden="true"><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i><span class="plus"></span><span class="disc"><svg viewBox="0 0 10 12"><path d="M0 0l10 6-10 6z"/></svg><b>Play film</b></span></div>
 
-<script src="films.js?v=4"></script>
-<script src="photos.js?v=4"></script>
-<script src="app.js?v=4"></script>
+<script src="films.js?v=5"></script>
+<script src="photos.js?v=5"></script>
+<script src="grades.js?v=5"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
