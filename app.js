@@ -356,8 +356,8 @@
     const card = el('article', 'card'), box = el('div', 'compare'), canvas = el('canvas'), video = el('video'), img = new Image(), range = el('input'), p = el('p');
     canvas.width = 720; canvas.height = 1280;
     Object.assign(video, { muted: true, loop: true, playsInline: true, preload: 'none' }); video.setAttribute('aria-hidden', 'true');
-    Object.assign(range, { type: 'range', min: 0, max: 100, step: 5 }); range.setAttribute('aria-label', `${g.name}: how much of the raw picture is shown`);
-    box.append(video, canvas, el('span', 'tag tag-a', 'Before'), el('span', 'tag tag-b', 'After'), el('span', 'split'), range, ...['tl', 'tr', 'bl', 'br'].map(k => el('i', 'c ' + k)));
+    Object.assign(range, { type: 'range', min: 0, max: 100, step: 5 }); range.setAttribute('aria-label', `${g.name}: how much of the flat picture is shown`);
+    box.append(video, canvas, el('span', 'tag tag-a', g.flat ? 'S-Log look' : 'Before'), el('span', 'tag tag-b', 'After'), el('span', 'split'), range, ...['tl', 'tr', 'bl', 'br'].map(k => el('i', 'c ' + k)));
     p.append(el('span', '', g.client)); card.append(box, p, el('h3', '', g.name)); wall.append(card);
     const c = { g, box, video, img, range, x: canvas.getContext('2d', { alpha: false }), cut: 1, drawn: -1, glide: null, met: false };
     setCut(c, calm.matches ? .5 : 1); pairOf.set(box, c);
