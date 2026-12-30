@@ -296,10 +296,10 @@ body:not([data-view=reel]) .top::before { opacity: 1; }
   .styles button::before { display: none; }
   .foot { bottom: 16px; }
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 12px; }
-  /* every style is its own row to swipe; picking one style opens it as a grid */
-  .sections:not(.one) .grid { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 56vw; margin: 0 calc(var(--gut) * -1); padding: 0 var(--gut); overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 var(--gut); scrollbar-width: none; }
-  .sections:not(.one) .grid::-webkit-scrollbar { display: none; }
-  .sections:not(.one) .card { scroll-snap-align: start; }
+  /* photos: every style is its own row to swipe; picking one style opens it as a grid. Films always show in full */
+  #view-photos .sections:not(.one) .grid { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 56vw; margin: 0 calc(var(--gut) * -1); padding: 0 var(--gut); overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 var(--gut); scrollbar-width: none; }
+  #view-photos .sections:not(.one) .grid::-webkit-scrollbar { display: none; }
+  #view-photos .sections:not(.one) .card { scroll-snap-align: start; }
   .grid-head { margin: 0 calc(var(--gut) * -1); }
   .filters { flex-wrap: nowrap; gap: 16px; padding: 0 var(--gut); overflow-x: auto; scrollbar-width: none; font-size: 12px; letter-spacing: .02em; }
   .filters button { flex: none; }
