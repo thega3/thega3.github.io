@@ -8,6 +8,8 @@
   const name = f => [...f.a, ...f.b].join(' ');
   const poster = f => `media/posters/${f.id}.jpg`;
   const loop = f => `media/loops/${f.id}.mp4`;
+  const link = f => `#film/${f.id}`;
+  const linked = () => { const m = /^#film\/([\w-]+)$/.exec(location.hash); return m && FILMS.find(f => f.id === m[1]); };
   const ofStyle = Object.fromEntries(STYLES.map(([key]) => [key, FILMS.filter(f => f.style === key)]));
   // the wheel: Home (the opening clip and the films picked for it), then every style in full
   const groups = [['home', 'Home', HOME.map(id => FILMS.find(f => f.id === id))], ...STYLES.map(([key, label]) => [key, label, ofStyle[key]])];
@@ -241,16 +243,17 @@
     });
     total(items.length);
   }
-  function frameCard(src, label, title, info) {
-    const c = el('article', 'card'), b = el('button'), img = new Image(), p = el('p');
-    b.type = 'button'; b.setAttribute('aria-label', label);
+  function frameCard(src, label, title, info, href) {
+    const c = el('article', 'card'), b = el(href ? 'a' : 'button', 'shot-btn'), img = new Image(), p = el('p');
+    if (href) b.href = href; else b.type = 'button';
+    b.setAttribute('aria-label', label);
     img.loading = 'lazy'; img.alt = ''; img.width = 562; img.height = 1000; img.src = src;
     b.append(img, ...['tl', 'tr', 'bl', 'br'].map(k => el('i', 'c ' + k)));
     p.append(...info.map(t => el('span', '', t))); c.append(b, p, el('h3', '', title));
     return [c, b, img];
   }
   gallery($('#view-grid'), STYLES, FILMS, 'films', f => {
-    const [c, b, img] = frameCard(poster(f), `Play ${name(f)}`, name(f), [f.kind, f.time]);
+    const [c, b, img] = frameCard(poster(f), `Play ${name(f)}`, name(f), [f.kind, f.time], link(f));
     b.dataset.accent = f.accent;
     let v = null;
     const on = () => { if (v || calm.matches) return; v = el('video'); Object.assign(v, { muted: true, loop: true, playsInline: true, src: loop(f), poster: poster(f) }); img.after(v); play(v); };
@@ -259,7 +262,7 @@
     b.addEventListener('pointerleave', off);
     b.addEventListener('focus', () => { if (b.matches(':focus-visible')) on(); });
     b.addEventListener('blur', off);
-    b.addEventListener('click', () => { off(); const same = ofStyle[f.style]; openFilm(same, same.indexOf(f)); });
+    b.addEventListener('click', e => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); off(); const same = ofStyle[f.style]; openFilm(same, same.indexOf(f)); });
     return c;
   });
   gallery($('#view-photos'), PHOTO_STYLES, PHOTOS, 'photos', f => {
@@ -271,7 +274,7 @@
   /* ---------- the Back button closes an open film or photo instead of leaving the site ---------- */
   const isOver = () => !!(history.state && history.state.over);
   if (isOver()) history.replaceState(null, '');
-  function openOver(dialog) { dialog.showModal(); history.pushState({ over: true }, ''); }
+  function openOver(dialog, url) { dialog.showModal(); history.pushState({ over: true }, '', url); }
   function backCloses(dialog) {
     addEventListener('popstate', () => { if (dialog.open && !isOver()) dialog.close(); });
     // closed with the button or Esc: drop the extra step, so the next Back works as usual
@@ -315,6 +318,7 @@
   const mmss = s => `${Math.floor(s / 60)}:${pad(Math.floor(s % 60))}`;
   function load(i) {
     at = mod(i, list.length); const f = list[at];
+    if (isOver()) history.replaceState(history.state, '', link(f));
     player.classList.toggle('wide', !!f.wide); player.style.setProperty('--accent', f.accent); player.setAttribute('aria-label', name(f));
     [['.p-l', f.a], ['.p-r', f.b]].forEach(([s, lines]) => { const n = $(s); n.textContent = ''; lines.forEach(t => n.append(el('span', '', t))); });
     fail.hidden = true; if (hushed) { hushed = false; pv.muted = false; }
@@ -323,7 +327,7 @@
     $('.p-time').textContent = '0:00'; $('.p-dur').textContent = f.time;
     pv.play().catch(err => { if (err.name === 'NotAllowedError') { hushed = pv.muted = true; pv.play().catch(() => {}); } });
   }
-  function openFilm(films, i) { list = films; layers.forEach(L => L.video && L.video.pause()); reticle.classList.remove('live'); openOver(player); load(i); $('.p-play').focus({ focusVisible: false }); }
+  function openFilm(films, i, here) { list = films; layers.forEach(L => L.video && L.video.pause()); reticle.classList.remove('live'); if (here) { history.replaceState({ over: true }, ''); if (!player.open) player.showModal(); } else openOver(player, link(films[i])); load(i); $('.p-play').focus({ focusVisible: false }); }
   // the film did not load, or stopped loading halfway: say so, and pick up from the same moment
   function retry() { const t = pv.currentTime; load(at); if (t) pv.addEventListener('loadedmetadata', () => { pv.currentTime = t; }, { once: true }); }
   pv.addEventListener('error', () => { if (pv.getAttribute('src')) { fail.hidden = false; pPlay.textContent = 'Play'; } });
@@ -424,7 +428,7 @@
   const reticle = $('.reticle'), discText = $('.disc b');
   addEventListener('pointermove', e => {
     if (e.pointerType !== 'mouse') return;
-    const t = e.target.closest ? e.target : document.body, still = t.closest('.frame[aria-disabled=true]'), film = still ? null : t.closest('.frame, .card button');
+    const t = e.target.closest ? e.target : document.body, still = t.closest('.frame[aria-disabled=true]'), film = still ? null : t.closest('.frame, .shot-btn');
     reticle.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
     reticle.classList.toggle('open', !!film); if (film) { reticle.classList.toggle('photo', !!film.dataset.photo); discText.textContent = film.dataset.photo ? 'View' : 'Play film'; }
     reticle.classList.toggle('live', !!film || !!still || (!!t.closest('.reel') && !t.closest('a, button, .tc')));
@@ -459,7 +463,11 @@
   /* ---------- pages ---------- */
   const views = Object.fromEntries(['reel', 'grid', 'before-after', 'photos', 'about', 'contact'].map(k => [k, $('#view-' + k)]));
   function resume() { if (view === 'reel' && cur >= 0 && !document.hidden && !player.open) play(layers[cur].video); }
+  // the address of a film opens it: here = this step in the history is already the film's own
+  function openLinked(f, here) { const same = ofStyle[f.style]; openFilm(same, same.indexOf(f), here); }
   function route() {
+    const film = linked();
+    if (film) { if (!player.open || list[at] !== film) openLinked(film, true); return; }
     const to = views[location.hash.slice(1)] ? location.hash.slice(1) : 'reel';
     if (to === view) return;
     const from = views[view]; view = to; document.body.dataset.view = to;
@@ -483,7 +491,10 @@
   const setClock = () => { $('.clock').textContent = clock.format(new Date()) + ' AST'; };
   setClock(); setInterval(setClock, 5000);
 
+  // someone arrives on a film's link: the grid goes underneath, so Back and Close lead there
+  const first = linked(); if (first) history.replaceState(null, '', '#grid');
   route(); show(0, 0);
   layers[0].img.addEventListener('load', () => paint(true));
   resume(); tick();
+  if (first) openLinked(first);
 })();
