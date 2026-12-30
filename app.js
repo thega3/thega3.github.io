@@ -267,16 +267,27 @@
     return c;
   });
 
+  /* ---------- the Back button closes an open film or photo instead of leaving the site ---------- */
+  const isOver = () => !!(history.state && history.state.over);
+  if (isOver()) history.replaceState(null, '');
+  function openOver(dialog) { dialog.showModal(); history.pushState({ over: true }, ''); }
+  function backCloses(dialog) {
+    addEventListener('popstate', () => { if (dialog.open && !isOver()) dialog.close(); });
+    // closed with the button or Esc: drop the extra step, so the next Back works as usual
+    dialog.addEventListener('close', () => { if (!dialog.open && isOver()) history.back(); });
+  }
+
   /* ---------- photo viewer: the whole picture, uncropped ---------- */
   const viewer = $('.viewer'), vImg = $('.v-img');
   let shot = 0;
+  backCloses(viewer);
   function photo(i) {
     shot = mod(i, PHOTOS.length); const f = PHOTOS[shot], src = p => `media/photos/full/${p.id}.jpg`;
     vImg.removeAttribute('src'); [vImg.width, vImg.height] = f.size; vImg.alt = f.alt; vImg.src = src(f);
     $('.v-name').textContent = f.name; $('.v-client').textContent = f.client; $('.v-at').textContent = `${shot + 1} / ${PHOTOS.length}`;
     [shot + 1, shot - 1].forEach(n => { new Image().src = src(PHOTOS[mod(n, PHOTOS.length)]); });
   }
-  function openPhoto(i) { reticle.classList.remove('live'); viewer.showModal(); photo(i); $('.v-next').focus({ focusVisible: false }); }
+  function openPhoto(i) { reticle.classList.remove('live'); openOver(viewer); photo(i); $('.v-next').focus({ focusVisible: false }); }
   $('.v-prev').addEventListener('click', () => photo(shot - 1));
   $('.v-next').addEventListener('click', () => photo(shot + 1));
   $('.v-close').addEventListener('click', () => viewer.close());
@@ -298,6 +309,7 @@
   /* ---------- player ---------- */
   const player = $('.player'), pv = $('.p-video'), seek = $('.p-seek'), pPlay = $('.p-play'), pMute = $('.p-mute');
   let list = [], at = 0;
+  backCloses(player);
   const mmss = s => `${Math.floor(s / 60)}:${pad(Math.floor(s % 60))}`;
   function load(i) {
     at = mod(i, list.length); const f = list[at];
@@ -307,7 +319,7 @@
     $('.p-time').textContent = '0:00'; $('.p-dur').textContent = f.time;
     pv.play().catch(err => { if (err.name === 'NotAllowedError') { pv.muted = true; pv.play().catch(() => {}); } });
   }
-  function openFilm(films, i) { list = films; layers.forEach(L => L.video && L.video.pause()); reticle.classList.remove('live'); player.showModal(); load(i); $('.p-play').focus({ focusVisible: false }); }
+  function openFilm(films, i) { list = films; layers.forEach(L => L.video && L.video.pause()); reticle.classList.remove('live'); openOver(player); load(i); $('.p-play').focus({ focusVisible: false }); }
   const toggle = () => { pv.paused ? pv.play().catch(() => {}) : pv.pause(); };
   pv.addEventListener('click', toggle); pPlay.addEventListener('click', toggle);
   ['play', 'pause', 'ended'].forEach(n => pv.addEventListener(n, () => { pPlay.textContent = pv.ended ? 'Replay' : pv.paused ? 'Play' : 'Pause'; }));
