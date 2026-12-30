@@ -132,6 +132,7 @@
   });
   const toGrades = el('a', 'narrow-only', 'Before / After'); toGrades.href = '#before-after'; toGrades.append(el('sup', '', GRADES.length)); styleBar.append(toGrades);
   const toPhotos = el('a', '', 'Photos'); toPhotos.href = '#photos'; toPhotos.append(el('sup', '', PHOTOS.length)); styleBar.append(toPhotos);
+  const toGrid = el('a', '', 'Grid view'); toGrid.href = '#grid'; toGrid.append(el('sup', '', FILMS.length)); styleBar.append(toGrid);
   function markStyle(key) {
     $$('button', styleBar).forEach(b => {
       const on = b.dataset.style === key; b.setAttribute('aria-pressed', on);
@@ -308,23 +309,31 @@
 
   /* ---------- player ---------- */
   const player = $('.player'), pv = $('.p-video'), seek = $('.p-seek'), pPlay = $('.p-play'), pMute = $('.p-mute');
-  let list = [], at = 0;
+  const fail = $('.p-fail');
+  let list = [], at = 0, hushed = false; // hushed: the browser refused sound, the visitor did not ask for silence
   backCloses(player);
   const mmss = s => `${Math.floor(s / 60)}:${pad(Math.floor(s % 60))}`;
   function load(i) {
     at = mod(i, list.length); const f = list[at];
     player.classList.toggle('wide', !!f.wide); player.style.setProperty('--accent', f.accent); player.setAttribute('aria-label', name(f));
     [['.p-l', f.a], ['.p-r', f.b]].forEach(([s, lines]) => { const n = $(s); n.textContent = ''; lines.forEach(t => n.append(el('span', '', t))); });
+    fail.hidden = true; if (hushed) { hushed = false; pv.muted = false; }
+    sound(); // a new src drops a volumechange that is still waiting
     pv.poster = poster(f); pv.src = `media/films/${f.id}.mp4`; seek.value = 0; seek.style.setProperty('--v', '0%');
     $('.p-time').textContent = '0:00'; $('.p-dur').textContent = f.time;
-    pv.play().catch(err => { if (err.name === 'NotAllowedError') { pv.muted = true; pv.play().catch(() => {}); } });
+    pv.play().catch(err => { if (err.name === 'NotAllowedError') { hushed = pv.muted = true; pv.play().catch(() => {}); } });
   }
   function openFilm(films, i) { list = films; layers.forEach(L => L.video && L.video.pause()); reticle.classList.remove('live'); openOver(player); load(i); $('.p-play').focus({ focusVisible: false }); }
-  const toggle = () => { pv.paused ? pv.play().catch(() => {}) : pv.pause(); };
+  // the film did not load, or stopped loading halfway: say so, and pick up from the same moment
+  function retry() { const t = pv.currentTime; load(at); if (t) pv.addEventListener('loadedmetadata', () => { pv.currentTime = t; }, { once: true }); }
+  pv.addEventListener('error', () => { if (pv.getAttribute('src')) { fail.hidden = false; pPlay.textContent = 'Play'; } });
+  $('.p-retry').addEventListener('click', () => { retry(); pPlay.focus({ focusVisible: false }); });
+  const toggle = () => { if (pv.error) return retry(); pv.paused ? pv.play().catch(() => {}) : pv.pause(); };
   pv.addEventListener('click', toggle); pPlay.addEventListener('click', toggle);
   ['play', 'pause', 'ended'].forEach(n => pv.addEventListener(n, () => { pPlay.textContent = pv.ended ? 'Replay' : pv.paused ? 'Play' : 'Pause'; }));
-  pv.addEventListener('volumechange', () => { pMute.textContent = pv.muted ? 'Unmute' : 'Mute'; });
-  pMute.addEventListener('click', () => { pv.muted = !pv.muted; });
+  function sound() { pMute.textContent = pv.muted ? 'Unmute' : 'Mute'; player.classList.toggle('quiet', pv.muted); }
+  pv.addEventListener('volumechange', sound);
+  pMute.addEventListener('click', () => { hushed = false; pv.muted = !pv.muted; });
   pv.addEventListener('loadedmetadata', () => { $('.p-dur').textContent = mmss(pv.duration); });
   let dragging = false;
   const showAt = r => seek.style.setProperty('--v', r * 100 + '%');
@@ -338,7 +347,7 @@
   player.addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const onButton = e.target.closest('button');
-    const act = { ArrowRight: () => { pv.currentTime += 5; }, ArrowLeft: () => { pv.currentTime -= 5; }, ArrowDown: () => load(at + 1), ArrowUp: () => load(at - 1), m: () => { pv.muted = !pv.muted; }, ' ': onButton ? null : toggle }[e.key];
+    const act = { ArrowRight: () => { pv.currentTime += 5; }, ArrowLeft: () => { pv.currentTime -= 5; }, ArrowDown: () => load(at + 1), ArrowUp: () => load(at - 1), m: () => { hushed = false; pv.muted = !pv.muted; }, ' ': onButton ? null : toggle }[e.key];
     if (act) { e.preventDefault(); act(); }
   });
 
@@ -428,11 +437,23 @@
 
   /* ---------- the menu on a phone ---------- */
   const menu = $('.menu'), nav = $('#nav'), pages = $('main');
-  function openMenu(on) { document.body.classList.toggle('menu-open', on); menu.setAttribute('aria-expanded', on); menu.textContent = on ? 'Close' : 'Menu'; pages.inert = on; }
-  menu.addEventListener('click', () => openMenu(menu.getAttribute('aria-expanded') !== 'true'));
-  nav.addEventListener('click', e => { if (e.target.closest('a')) openMenu(false); });
-  $$('.brand, .quick').forEach(a => a.addEventListener('click', () => openMenu(false)));
-  addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('menu-open')) { openMenu(false); menu.focus(); } });
+  const menuOpen = () => document.body.classList.contains('menu-open');
+  // the open menu is one step in the history too, so Back closes it
+  function openMenu(on, moved) {
+    if (on === menuOpen()) return;
+    document.body.classList.toggle('menu-open', on); menu.setAttribute('aria-expanded', on); menu.textContent = on ? 'Close' : 'Menu'; pages.inert = on;
+    if (on) history.pushState({ over: true }, ''); else if (!moved && isOver()) history.back();
+  }
+  addEventListener('popstate', () => { if (menuOpen() && !isOver()) openMenu(false); });
+  menu.addEventListener('click', () => openMenu(!menuOpen()));
+  // a link picked in the menu takes the place of the menu's own step
+  $$('.top a').forEach(a => a.addEventListener('click', e => {
+    if (!menuOpen() || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    if (a.hash === (location.hash || '#reel')) return openMenu(false);
+    location.replace(a.hash); openMenu(false, true);
+  }));
+  addEventListener('keydown', e => { if (e.key === 'Escape' && menuOpen()) { openMenu(false); menu.focus(); } });
   matchMedia('(max-width: 640px)').addEventListener('change', () => openMenu(false));
 
   /* ---------- pages ---------- */
