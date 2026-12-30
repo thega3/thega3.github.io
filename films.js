@@ -3,7 +3,7 @@
 const INTRO = { id: 'intro', a: ['Oussama'], b: ['The GA3'], kind: 'Showreel', client: '', year: '2026', time: '0:14', size: '1080×810', fps: 24, accent: '#f5b83d' };
 
 // The Home section: the films shown right after the opening clip, in this order (ids from the list below)
-const HOME = ['sushisamba', 'natday', 'caprese', 'zontes', 'laty', 'makeup', 'alhazm', 'emotions', 'hangout', 'hawn'];
+const HOME = ['yallarun', 'sushisamba', 'natday', 'caprese', 'zontes', 'laty', 'makeup', 'alhazm', 'emotions', 'hangout', 'hawn'];
 
 // The styles, in the order they appear on the wheel and in the grid: [key, name]
 const STYLES = [
@@ -37,6 +37,7 @@ const FILMS = [
   { id: 'makeup',     style: 'beauty',     a: ['Make-up'],          b: ['Trend'],             kind: 'Make-up',        client: 'Ghamza',         time: '0:21', size: '1080×1920', fps: 24, accent: '#ff5a6e', raw: true },
   { id: 'laha',       style: 'beauty',     a: ['Laha'],             b: ['Salon'],             kind: 'Hair salon',     client: 'Laha Salon',     time: '0:27', size: '1080×1920', fps: 50, accent: '#d9b382' },
 
+  { id: 'yallarun',   style: 'event',      a: ['Yalla', 'Run'],     b: ['X', 'Rumble'],       kind: 'Boxing class',   client: 'Yalla Run Club', time: '0:26', size: '2160×3840', fps: 50, accent: '#ff3b4e' },
   { id: 'alhazm',     style: 'event',      a: ['Tib'],              b: ['Alhazm'],            kind: 'Highlight',      client: 'Tib Alhazm',     time: '0:46', size: '1080×1920', fps: 24, accent: '#5cc3e8' },
   { id: 'hangout',    style: 'event',      a: ['Let’s'],            b: ['Hangout'],           kind: 'Rooftop night',  client: 'Let’s Hangout',  time: '0:23', size: '1080×1920', fps: 25, accent: '#ff8a4c' },
   { id: 'brown',      style: 'event',      a: ['Brown', 'Coffee'],  b: ['The', 'Opening'],    kind: 'Opening film',   client: 'Brown Coffee',   time: '0:44', size: '1080×1920', fps: 50, accent: '#d2a679' },
